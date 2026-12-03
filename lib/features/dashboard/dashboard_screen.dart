@@ -12,10 +12,15 @@ import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/features/dashboard/widgets/configure_dashboard_sheet.dart';
 import 'package:nutrofactor/features/dashboard/widgets/expenditure_card.dart';
 import 'package:nutrofactor/features/dashboard/widgets/habit_strip.dart';
+import 'package:nutrofactor/features/dashboard/widgets/habits_matrix_card.dart';
 import 'package:nutrofactor/features/dashboard/widgets/hydration_card.dart';
+import 'package:nutrofactor/features/dashboard/widgets/insights_grid_card.dart';
 import 'package:nutrofactor/features/dashboard/widgets/macro_rings_hero.dart';
+import 'package:nutrofactor/features/dashboard/widgets/pinned_nutrients_card.dart';
+import 'package:nutrofactor/features/dashboard/widgets/primary_focus_carousel.dart';
 import 'package:nutrofactor/features/dashboard/widgets/step_counter_card.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/wellness/fasting_stage.dart';
@@ -106,6 +111,8 @@ class DashboardScreen extends ConsumerWidget {
         ref.watch(latestProgramStreamProvider).valueOrNull;
     final FastingSession? activeFast =
         ref.watch(activeFastingSessionStreamProvider).valueOrNull;
+    final DashboardLayoutConfig layout = ref.watch(dashboardLayoutProvider);
+    final List<String> visibleModules = layout.visibleOrder;
 
     final Map<int, double> multipliers =
         parseDayMultipliersJson(program?.dayMultipliersJson);
@@ -161,9 +168,21 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       FaBadge(
+                        icon: FontAwesomeIcons.sliders,
+                        size: 40,
+                        iconSize: 15,
+                        accentColor: mono.accentWeightTrend,
+                        onTap: () {
+                          HapticService.light();
+                          showConfigureDashboardSheet(context, ref);
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      FaBadge(
                         icon: FontAwesomeIcons.clipboardCheck,
                         size: 40,
                         iconSize: 16,
+                        accentColor: mono.accentExpenditure,
                         onTap: () => _triggerOrNavigate(ref, onOpenCheckIn, 3),
                       ),
                     ],
@@ -269,126 +288,109 @@ class DashboardScreen extends ConsumerWidget {
 
                   const SizedBox(height: 14),
 
-                  // Concentric Macro Rings Hero
-                  MacroRingsHero(
-                    consumed: macroTotals,
-                    targets: targets,
-                    dayMultiplier: dayMultiplier,
-                    onTapMicros: () =>
-                        _triggerOrNavigate(ref, onOpenMicronutrients, 1),
-                  )
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 40),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 40),
-                        curve: Curves.easeOutCubic,
+                  // Dynamic modular dashboard sections ordered by user priority
+                  for (int i = 0; i < visibleModules.length; i++) ...<Widget>[
+                    _buildModuleSection(
+                      context: context,
+                      ref: ref,
+                      moduleId: visibleModules[i],
+                      macroTotals: macroTotals,
+                      targets: targets,
+                      dayMultiplier: dayMultiplier,
+                    )
+                        .animate()
+                        .fadeIn(
+                          duration: const Duration(milliseconds: 240),
+                          delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                          curve: Curves.easeOutCubic,
+                        )
+                        .slideY(
+                          begin: 0.025,
+                          end: 0,
+                          duration: const Duration(milliseconds: 240),
+                          delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                          curve: Curves.easeOutCubic,
+                        ),
+                    if (i < visibleModules.length - 1)
+                      const SizedBox(height: 12),
+                  ],
+
+                  if (visibleModules.isEmpty)
+                    MonoCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: <Widget>[
+                          FaBadge(
+                            icon: FontAwesomeIcons.sliders,
+                            size: 40,
+                            iconSize: 16,
+                            accentColor: mono.accentWeightTrend,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'All dashboard cards are hidden',
+                            style: AppTypography.title(mono.primary),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap below to restore or prioritize modules.',
+                            style: AppTypography.caption(mono.secondary),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
+                    ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
-                  // Compact Quick-Log Action Bar
-                  _QuickLogActionBar(
-                    onSearch: () => _triggerOrNavigate(ref, onQuickSearch, 1),
-                    onBarcode: () => _triggerOrNavigate(ref, onQuickBarcode, 1),
-                    onAiMeal: () => _triggerOrNavigate(ref, onQuickAiMeal, 1),
-                    onQuickAdd: () => _triggerOrNavigate(ref, onQuickAdd, 1),
-                    onMicros: () =>
-                        _triggerOrNavigate(ref, onOpenMicronutrients, 1),
-                  )
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 80),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 80),
-                        curve: Curves.easeOutCubic,
+                  // Subtle footer pill to customize or restore hidden modules
+                  Center(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      clipBehavior: Clip.antiAlias,
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          color: mono.card,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: mono.border,
+                            width: mono.borderWidth,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () {
+                            HapticService.light();
+                            showConfigureDashboardSheet(context, ref);
+                          },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                FaIcon(
+                                  FontAwesomeIcons.sliders,
+                                  size: 11,
+                                  color: mono.secondary,
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  'Customize Dashboard',
+                                  style: AppTypography.caption(mono.primary)
+                                      .copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-
-                  const SizedBox(height: 12),
-
-                  // Adaptive Expenditure & Weigh-In Card
-                  ExpenditureCard(
-                    onOpenCheckIn: onOpenCheckIn,
-                  )
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 120),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 120),
-                        curve: Curves.easeOutCubic,
-                      ),
-
-                  const SizedBox(height: 12),
-
-                  // Hardware Step Ring Card
-                  const StepCounterCard()
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 160),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 160),
-                        curve: Curves.easeOutCubic,
-                      ),
-
-                  const SizedBox(height: 12),
-
-                  // Animated Wave Smart Hydration Card
-                  const HydrationCard()
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                      ),
-
-                  const SizedBox(height: 12),
-
-                  // Daily Supplement & Biofeedback Strip
-                  const HabitStrip()
-                      .animate()
-                      .fadeIn(
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: 0.03,
-                        end: 0,
-                        duration: const Duration(milliseconds: 260),
-                        delay: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -396,6 +398,53 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildModuleSection({
+    required BuildContext context,
+    required WidgetRef ref,
+    required String moduleId,
+    required DailyMacroTotals macroTotals,
+    required MacroTargets targets,
+    required double dayMultiplier,
+  }) {
+    return switch (moduleId) {
+      'primary_focus' => const PrimaryFocusCarousel(),
+      'insights' => const InsightsGridCard(),
+      'pinned_nutrients' => const PinnedNutrientsCard(),
+      'macro_rings' => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            MacroRingsHero(
+              consumed: macroTotals,
+              targets: targets,
+              dayMultiplier: dayMultiplier,
+              onTapMicros: () =>
+                  _triggerOrNavigate(ref, onOpenMicronutrients, 1),
+            ),
+            const SizedBox(height: 12),
+            _QuickLogActionBar(
+              onSearch: () => _triggerOrNavigate(ref, onQuickSearch, 1),
+              onBarcode: () => _triggerOrNavigate(ref, onQuickBarcode, 1),
+              onAiMeal: () => _triggerOrNavigate(ref, onQuickAiMeal, 1),
+              onQuickAdd: () => _triggerOrNavigate(ref, onQuickAdd, 1),
+              onMicros: () => _triggerOrNavigate(ref, onOpenMicronutrients, 1),
+            ),
+          ],
+        ),
+      'expenditure' => ExpenditureCard(onOpenCheckIn: onOpenCheckIn),
+      'steps' => const StepCounterCard(),
+      'hydration' => const HydrationCard(),
+      'habits' => const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            HabitStrip(),
+            SizedBox(height: 12),
+            HabitsMatrixCard(),
+          ],
+        ),
+      _ => const SizedBox.shrink(),
+    };
   }
 
   static String _buildGreeting(String name) {

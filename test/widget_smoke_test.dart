@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:nutrofactor/app.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
@@ -28,6 +29,32 @@ class _FakeProfileDao extends Fake implements ProfileDao {
 
   @override
   Future<int> upsertProfile(UserProfilesCompanion entry) async => 1;
+
+  @override
+  Future<void> setStudioColorMode(bool enabled) async {}
+
+  @override
+  Future<void> setDarkTheme(bool enabled) async {}
+
+  @override
+  Future<void> setHighContrast(bool enabled) async {}
+
+  @override
+  Future<void> updateDashboardLayoutJson(String json) async {}
+
+  @override
+  Future<void> updatePinnedNutrientsJson(String json) async {}
+
+  @override
+  Future<void> updateChartAveragingMode(String mode) async {}
+
+  @override
+  Future<void> updateStepSettings({
+    bool? alwaysActiveSteps,
+    String? stepSensitivity,
+    double? strideLengthCm,
+    bool clearCustomStride = false,
+  }) async {}
 }
 
 class _FakeNutritionDao extends Fake implements NutritionDao {
@@ -48,6 +75,9 @@ class _FakeNutritionDao extends Fake implements NutritionDao {
 
   @override
   Future<List<FoodItem>> getAllFoodItems() async => const <FoodItem>[];
+
+  @override
+  Future<int> insertFoodLog(FoodLogsCompanion entry) async => 99;
 }
 
 class _FakeExpenditureDao extends Fake implements ExpenditureDao {
@@ -137,9 +167,13 @@ class _FakeWellnessDao extends Fake implements WellnessDao {
 }
 
 class _FakeMetricsDao extends Fake implements MetricsDao {
+  _FakeMetricsDao(this._measurements);
+
+  final List<BodyMeasurement> _measurements;
+
   @override
   Stream<List<BodyMeasurement>> watchBodyMeasurements({int limit = 60}) =>
-      Stream<List<BodyMeasurement>>.value(const <BodyMeasurement>[]);
+      Stream<List<BodyMeasurement>>.value(_measurements);
 }
 
 class _FakeBackupService extends Fake implements BackupService {
@@ -172,6 +206,15 @@ UserProfile _sampleProfile({required bool onboardingCompleted}) {
     pinHash: null,
     onboardingCompleted: onboardingCompleted,
     darkThemeMode: true,
+    studioColorMode: true,
+    dashboardLayoutJson:
+        '{"order":["primary_focus","insights","pinned_nutrients","macro_rings","expenditure","steps","hydration","habits"],"hidden":[]}',
+    pinnedNutrientsJson:
+        '["proteinG","fiberG","sodiumMg","potassiumMg","magnesiumMg","vitDMcg"]',
+    chartAveragingMode: 'D',
+    alwaysActiveSteps: true,
+    stepSensitivity: 'balanced',
+    strideLengthCm: null,
   );
 }
 
@@ -262,6 +305,48 @@ List<Override> _buildOverrides({
     energyScore: 4,
     stressScore: 2,
   );
+  final DateTime prevDate = DateTime.now().subtract(const Duration(days: 7));
+  final String prevKey = AppDatabase.formatDateKey(prevDate);
+  final List<BodyMeasurement> measurements = <BodyMeasurement>[
+    BodyMeasurement(
+      id: 2,
+      dateKey: todayKey,
+      neckCm: 38.0,
+      shouldersCm: 118.5,
+      chestCm: 103.0,
+      waistCm: 81.0,
+      hipsCm: 96.0,
+      leftArmCm: 37.2,
+      rightArmCm: 37.5,
+      forearmCm: 30.2,
+      leftThighCm: 58.0,
+      rightThighCm: 58.2,
+      calfCm: 39.0,
+      navyBodyFatPct: 13.4,
+      frontPhotoPath: null,
+      sidePhotoPath: null,
+      backPhotoPath: null,
+    ),
+    BodyMeasurement(
+      id: 1,
+      dateKey: prevKey,
+      neckCm: 38.2,
+      shouldersCm: 118.0,
+      chestCm: 102.5,
+      waistCm: 82.0,
+      hipsCm: 96.5,
+      leftArmCm: 37.0,
+      rightArmCm: 37.2,
+      forearmCm: 30.0,
+      leftThighCm: 58.0,
+      rightThighCm: 58.0,
+      calfCm: 38.8,
+      navyBodyFatPct: 14.1,
+      frontPhotoPath: null,
+      sidePhotoPath: null,
+      backPhotoPath: null,
+    ),
+  ];
 
   return <Override>[
     appDatabaseProvider.overrideWithValue(_FakeAppDatabase()),
@@ -277,7 +362,7 @@ List<Override> _buildOverrides({
     wellnessDaoProvider.overrideWithValue(
       _FakeWellnessDao(stepLog: steps, waterLogs: waters, habit: habit),
     ),
-    metricsDaoProvider.overrideWithValue(_FakeMetricsDao()),
+    metricsDaoProvider.overrideWithValue(_FakeMetricsDao(measurements)),
     backupServiceProvider.overrideWithValue(_FakeBackupService()),
     userProfileStreamProvider.overrideWith(
       (Ref ref) => Stream<UserProfile?>.value(profile),
@@ -307,9 +392,7 @@ List<Override> _buildOverrides({
       (Ref ref) => Stream<DailyHabit?>.value(habit),
     ),
     bodyMeasurementsStreamProvider.overrideWith(
-      (Ref ref) => Stream<List<BodyMeasurement>>.value(
-        const <BodyMeasurement>[],
-      ),
+      (Ref ref) => Stream<List<BodyMeasurement>>.value(measurements),
     ),
     fastingHistoryStreamProvider.overrideWith(
       (Ref ref) => Stream<List<FastingSession>>.value(
@@ -367,7 +450,20 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Dashboard verification & Remaining <-> Consumed ring toggle
+    // Studio Dashboard sections & Remaining <-> Consumed ring toggle
+    expect(find.text('Primary Focus'), findsOneWidget);
+    expect(find.text('Insights & Analytics'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('REMAINING'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    Scrollable.ensureVisible(
+      tester.element(find.text('REMAINING')),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('ENERGY & MACROS'), findsOneWidget);
     expect(find.text('REMAINING'), findsOneWidget);
 
@@ -399,5 +495,117 @@ void main() {
     expect(find.text('Scan Barcode'), findsOneWidget);
     expect(find.text('AI Meal Parser'), findsOneWidget);
     expect(find.text('Weekly Check-In'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Studio Configure sheet, Analytics Chart Averaging, Settings Author & Tape Comparison work cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final String todayKey = AppDatabase.formatDateKey(DateTime.now());
+    final UserProfile profile = _sampleProfile(onboardingCompleted: true);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _buildOverrides(profile: profile, todayKey: todayKey),
+        child: const NutroFactorApp(enableHardwareBootstrap: false),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // 1. Open Configure Dashboard sheet from header sliders icon
+    await tester.tap(find.byIcon(FontAwesomeIcons.sliders).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Configure Dashboard'), findsOneWidget);
+    expect(find.text('MacroFactor Studio Colors'), findsOneWidget);
+    expect(find.text('Reset Default Order'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Configure Dashboard'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // 2. Analytics tab: timeframes + Chart Averaging (D/W/M)
+    await tester.tap(find.text('Analytics'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('1W'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+
+    await tester.tap(find.text('D').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Chart Averaging'), findsOneWidget);
+    expect(find.text('D - Daily'), findsOneWidget);
+    expect(find.text('W - Weekly'), findsOneWidget);
+    expect(find.text('M - Monthly'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Chart Averaging'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // 3. Wellness tab -> Settings -> Author attribution & Always-Active step engine
+    await tester.tap(find.text('Wellness'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Biofeedback & Privacy'), findsOneWidget);
+
+    await tester.tap(find.byIcon(FontAwesomeIcons.gear).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('APPEARANCE & STUDIO UI'), findsOneWidget);
+    expect(find.text('MacroFactor Studio Colors'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Always-Active Background Sensor'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Always-Active Background Sensor'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('github.com/taezeem14'),
+      260,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('AUTHOR & OPEN SOURCE'), findsAtLeastNWidgets(1));
+    expect(find.text('Muhammad Taezeem Tariq'), findsOneWidget);
+    expect(find.text('github.com/taezeem14'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('Muhammad Taezeem Tariq'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // 4. Wellness -> Body Metrics -> Grouped Tape Measurement Comparison
+    Scrollable.ensureVisible(
+      tester.element(find.text('Body Metrics')),
+      alignment: 0.35,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Body Metrics'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Body Measurements'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('UPPER BODY'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('UPPER BODY'), findsOneWidget);
+    expect(find.text('Shoulders'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Calf'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('ARMS'), findsOneWidget);
+    expect(find.text('LEGS'), findsOneWidget);
+    expect(find.text('Forearm'), findsOneWidget);
+    expect(find.text('Calf'), findsOneWidget);
   });
 }

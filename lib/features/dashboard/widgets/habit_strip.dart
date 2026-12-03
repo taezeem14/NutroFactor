@@ -69,15 +69,17 @@ class HabitStrip extends ConsumerWidget {
 
     return MonoCard(
       padding: const EdgeInsets.all(16),
+      accentColor: mono.accentHabitWeigh,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const FaBadge(
+              FaBadge(
                 icon: FontAwesomeIcons.capsules,
                 size: 34,
                 iconSize: 14,
+                accentColor: mono.accentHabitWeigh,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -87,29 +89,36 @@ class HabitStrip extends ConsumerWidget {
                     Text(
                       'Daily Protocol',
                       style: AppTypography.title(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 1),
                     Text(
                       '$completedCount of 4 supplements logged',
                       style: AppTypography.caption(mono.secondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              _BiofeedbackChip(
-                sleepHours: sleepHours,
-                energyScore: energyScore,
-                onTap: () {
-                  HapticService.selection();
-                  _showBiofeedbackSheet(
-                    context,
-                    dateKey: dateKey,
-                    initialSleep: sleepHours,
-                    initialEnergy: energyScore,
-                    initialHunger: hungerScore,
-                    initialStress: stressScore,
-                  );
-                },
+              const SizedBox(width: 8),
+              Flexible(
+                child: _BiofeedbackChip(
+                  sleepHours: sleepHours,
+                  energyScore: energyScore,
+                  onTap: () {
+                    HapticService.selection();
+                    _showBiofeedbackSheet(
+                      context,
+                      dateKey: dateKey,
+                      initialSleep: sleepHours,
+                      initialEnergy: energyScore,
+                      initialHunger: hungerScore,
+                      initialStress: stressScore,
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -271,11 +280,15 @@ class _BiofeedbackChip extends StatelessWidget {
                   color: mono.secondary,
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  'Sleep ${sleepHours.toStringAsFixed(1)}h · Energy $energyScore/5',
-                  style: AppTypography.caption(mono.primary).copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTypography.tabularFigures,
+                Flexible(
+                  child: Text(
+                    'Sleep ${sleepHours.toStringAsFixed(1)}h · Energy $energyScore/5',
+                    style: AppTypography.caption(mono.primary).copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTypography.tabularFigures,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],

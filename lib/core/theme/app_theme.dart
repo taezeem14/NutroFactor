@@ -4,15 +4,27 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
-/// Material 3 pure monochromatic themes for NutroFactor.
+/// Material 3 studio-monochromatic themes for NutroFactor.
 abstract final class AppTheme {
-  static ThemeData dark({bool highContrast = false}) {
-    final palette = MonoPalette.dark(highContrast: highContrast);
+  static ThemeData dark({
+    bool highContrast = false,
+    bool studioColors = true,
+  }) {
+    final MonoPalette palette = MonoPalette.dark(
+      highContrast: highContrast,
+      studioColors: studioColors,
+    );
     return _buildTheme(palette, Brightness.dark);
   }
 
-  static ThemeData light({bool highContrast = false}) {
-    final palette = MonoPalette.light(highContrast: highContrast);
+  static ThemeData light({
+    bool highContrast = false,
+    bool studioColors = true,
+  }) {
+    final MonoPalette palette = MonoPalette.light(
+      highContrast: highContrast,
+      studioColors: studioColors,
+    );
     return _buildTheme(palette, Brightness.light);
   }
 
@@ -69,18 +81,19 @@ abstract final class AppTheme {
     );
 
     final OutlineInputBorder inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       borderSide: defaultBorder,
     );
 
     final OutlineInputBorder focusedInputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       borderSide: focusedBorder,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: AppTypography.sansFamily,
       colorScheme: colorScheme,
       extensions: <ThemeExtension<dynamic>>[palette],
       scaffoldBackgroundColor: palette.surface,
@@ -127,7 +140,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           side: defaultBorder,
         ),
       ),
@@ -139,14 +152,17 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: palette.card,
+        hoverColor: palette.elevated.withValues(alpha: 0.72),
         isDense: false,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 16,
+          vertical: 15,
         ),
         hintStyle: AppTypography.bodyMuted(palette.muted),
         labelStyle: AppTypography.subtitle(palette.secondary),
-        floatingLabelStyle: AppTypography.caption(palette.primary),
+        floatingLabelStyle: AppTypography.caption(palette.primary).copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         helperStyle: AppTypography.caption(palette.muted),
         errorStyle: AppTypography.caption(palette.emphasis),
         prefixIconColor: palette.secondary,
@@ -154,7 +170,7 @@ abstract final class AppTheme {
         border: inputBorder,
         enabledBorder: inputBorder,
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
             color: palette.border.withValues(alpha: 0.5),
             width: palette.borderWidth,
@@ -162,7 +178,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: focusedInputBorder,
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
             color: palette.primary,
             width: palette.borderWidth,
@@ -182,10 +198,13 @@ abstract final class AppTheme {
             EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           ),
           shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           textStyle: WidgetStatePropertyAll<TextStyle>(
-            AppTypography.title(palette.onEmphasis).copyWith(fontSize: 14),
+            AppTypography.title(palette.onEmphasis).copyWith(
+              fontSize: 14,
+              letterSpacing: -0.1,
+            ),
           ),
           backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
             if (states.contains(WidgetState.disabled)) {
@@ -215,7 +234,7 @@ abstract final class AppTheme {
             EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           ),
           shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           textStyle: WidgetStatePropertyAll<TextStyle>(
             AppTypography.title(palette.primary).copyWith(fontSize: 14),
@@ -275,7 +294,7 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: palette.card,
         selectedColor: palette.emphasis,
-        disabledColor: palette.card.withValues(alpha: 0.5),
+        disabledColor: palette.card.withValues(alpha: 0.45),
         secondarySelectedColor: palette.emphasis,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
@@ -285,11 +304,14 @@ abstract final class AppTheme {
         checkmarkColor: palette.onEmphasis,
         deleteIconColor: palette.secondary,
         side: defaultBorder,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-        labelStyle: AppTypography.subtitle(palette.primary),
-        secondaryLabelStyle: AppTypography.subtitle(palette.onEmphasis),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: AppTypography.subtitle(palette.primary).copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: AppTypography.subtitle(palette.onEmphasis)
+            .copyWith(fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: palette.emphasis,
@@ -367,7 +389,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: defaultBorder,
         ),
       ),

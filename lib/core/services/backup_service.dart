@@ -22,9 +22,13 @@ class BackupService {
   final AppDatabase db;
   final FlutterSecureStorage _secureStorage;
 
-  static const int backupSchemaVersion = 1;
+  static const int backupSchemaVersion = 2;
   static const String _pinStorageKey = 'nutrofactor_vault_pin_hash_v1';
   static const String _pinHashDomain = 'nutrofactor::vault_pin::v1::';
+  static const String _defaultDashboardLayoutJson =
+      '{"order":["primary_focus","insights","pinned_nutrients","macro_rings","expenditure","steps","hydration","habits"],"hidden":[]}';
+  static const String _defaultPinnedNutrientsJson =
+      '["proteinG","fiberG","sodiumMg","potassiumMg","magnesiumMg","vitDMcg"]';
 
   static const ValueSerializer _jsonSerializer =
       ValueSerializer.defaults(serializeDateTimeValuesAsString: true);
@@ -84,9 +88,7 @@ class BackupService {
       'schemaVersion': backupSchemaVersion,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'tables': <String, dynamic>{
-        'userProfiles': profiles
-            .map((UserProfile e) => e.toJson(serializer: _jsonSerializer))
-            .toList(),
+        'userProfiles': profiles.map(_userProfileToMap).toList(),
         'weightLogs': weights
             .map((WeightLog e) => e.toJson(serializer: _jsonSerializer))
             .toList(),
@@ -111,9 +113,7 @@ class BackupService {
         'fastingSessions': fasts
             .map((FastingSession e) => e.toJson(serializer: _jsonSerializer))
             .toList(),
-        'bodyMeasurements': measurements
-            .map((BodyMeasurement e) => e.toJson(serializer: _jsonSerializer))
-            .toList(),
+        'bodyMeasurements': measurements.map(_bodyMeasurementToMap).toList(),
         'dailyHabits': habits
             .map((DailyHabit e) => e.toJson(serializer: _jsonSerializer))
             .toList(),
@@ -172,8 +172,7 @@ class BackupService {
 
     final List<UserProfile> profiles = _parseTableRows(
       tablesMap['userProfiles'],
-      (Map<String, dynamic> m) =>
-          UserProfile.fromJson(m, serializer: _jsonSerializer),
+      _userProfileFromMap,
     );
     final List<WeightLog> weights = _parseTableRows(
       tablesMap['weightLogs'],
@@ -217,8 +216,7 @@ class BackupService {
     );
     final List<BodyMeasurement> measurements = _parseTableRows(
       tablesMap['bodyMeasurements'],
-      (Map<String, dynamic> m) =>
-          BodyMeasurement.fromJson(m, serializer: _jsonSerializer),
+      _bodyMeasurementFromMap,
     );
     final List<DailyHabit> habits = _parseTableRows(
       tablesMap['dailyHabits'],
@@ -796,6 +794,212 @@ class BackupService {
       result.add(fromJson(item));
     }
     return result;
+  }
+
+  static Map<String, dynamic> _userProfileToMap(UserProfile profile) {
+    return <String, dynamic>{
+      'id': profile.id,
+      'name': profile.name,
+      'sex': profile.sex,
+      'age': profile.age,
+      'heightCm': profile.heightCm,
+      'activityMultiplier': profile.activityMultiplier,
+      'unitSystem': profile.unitSystem,
+      'goalType': profile.goalType,
+      'targetWeeklyRatePct': profile.targetWeeklyRatePct,
+      'coachingMode': profile.coachingMode,
+      'macroPreset': profile.macroPreset,
+      'proteinPerKg': profile.proteinPerKg,
+      'dailyStepGoal': profile.dailyStepGoal,
+      'dailyWaterGoalMl': profile.dailyWaterGoalMl,
+      'autoWaterGoal': profile.autoWaterGoal,
+      'waterReminderIntervalMins': profile.waterReminderIntervalMins,
+      'waterRemindersEnabled': profile.waterRemindersEnabled,
+      'wakeStartMinutes': profile.wakeStartMinutes,
+      'wakeEndMinutes': profile.wakeEndMinutes,
+      'highContrastMode': profile.highContrastMode,
+      'pinHash': profile.pinHash,
+      'onboardingCompleted': profile.onboardingCompleted,
+      'darkThemeMode': profile.darkThemeMode,
+      'studioColorMode': profile.studioColorMode,
+      'dashboardLayoutJson': profile.dashboardLayoutJson,
+      'pinnedNutrientsJson': profile.pinnedNutrientsJson,
+      'chartAveragingMode': profile.chartAveragingMode,
+      'alwaysActiveSteps': profile.alwaysActiveSteps,
+      'stepSensitivity': profile.stepSensitivity,
+      'strideLengthCm': profile.strideLengthCm,
+    };
+  }
+
+  static UserProfile _userProfileFromMap(Map<String, dynamic> map) {
+    final double? rawStride = _asNullableDouble(map['strideLengthCm']);
+    return UserProfile(
+      id: _asInt(map['id'], 1),
+      name: _asString(map['name'], ''),
+      sex: _asString(map['sex'], 'male'),
+      age: _asInt(map['age'], 28),
+      heightCm: _asDouble(map['heightCm'], 175.0),
+      activityMultiplier: _asDouble(map['activityMultiplier'], 1.55),
+      unitSystem: _asString(map['unitSystem'], 'metric'),
+      goalType: _asString(map['goalType'], 'maintain'),
+      targetWeeklyRatePct: _asDouble(map['targetWeeklyRatePct'], 0.0),
+      coachingMode: _asString(map['coachingMode'], 'coached'),
+      macroPreset: _asString(map['macroPreset'], 'balanced'),
+      proteinPerKg: _asDouble(map['proteinPerKg'], 2.0),
+      dailyStepGoal: _asInt(map['dailyStepGoal'], 10000),
+      dailyWaterGoalMl: _asInt(map['dailyWaterGoalMl'], 3000),
+      autoWaterGoal: _asBool(map['autoWaterGoal'], true),
+      waterReminderIntervalMins:
+          _asInt(map['waterReminderIntervalMins'], 90),
+      waterRemindersEnabled: _asBool(map['waterRemindersEnabled'], true),
+      wakeStartMinutes: _asInt(map['wakeStartMinutes'], 450),
+      wakeEndMinutes: _asInt(map['wakeEndMinutes'], 1380),
+      highContrastMode: _asBool(map['highContrastMode'], false),
+      pinHash: _asNullableString(map['pinHash']),
+      onboardingCompleted: _asBool(map['onboardingCompleted'], false),
+      darkThemeMode: _asBool(map['darkThemeMode'], true),
+      studioColorMode: _asBool(map['studioColorMode'], true),
+      dashboardLayoutJson: _asJsonText(
+        map['dashboardLayoutJson'],
+        _defaultDashboardLayoutJson,
+      ),
+      pinnedNutrientsJson: _asJsonText(
+        map['pinnedNutrientsJson'],
+        _defaultPinnedNutrientsJson,
+      ),
+      chartAveragingMode:
+          _normalizeChartAveragingMode(map['chartAveragingMode']),
+      alwaysActiveSteps: _asBool(map['alwaysActiveSteps'], true),
+      stepSensitivity: _normalizeStepSensitivity(map['stepSensitivity']),
+      strideLengthCm:
+          rawStride != null && rawStride > 0 ? rawStride : null,
+    );
+  }
+
+  static Map<String, dynamic> _bodyMeasurementToMap(
+    BodyMeasurement measurement,
+  ) {
+    return <String, dynamic>{
+      'id': measurement.id,
+      'dateKey': measurement.dateKey,
+      'neckCm': measurement.neckCm,
+      'chestCm': measurement.chestCm,
+      'waistCm': measurement.waistCm,
+      'hipsCm': measurement.hipsCm,
+      'leftArmCm': measurement.leftArmCm,
+      'rightArmCm': measurement.rightArmCm,
+      'leftThighCm': measurement.leftThighCm,
+      'rightThighCm': measurement.rightThighCm,
+      'shouldersCm': measurement.shouldersCm,
+      'forearmCm': measurement.forearmCm,
+      'calfCm': measurement.calfCm,
+      'navyBodyFatPct': measurement.navyBodyFatPct,
+      'frontPhotoPath': measurement.frontPhotoPath,
+      'sidePhotoPath': measurement.sidePhotoPath,
+      'backPhotoPath': measurement.backPhotoPath,
+    };
+  }
+
+  static BodyMeasurement _bodyMeasurementFromMap(Map<String, dynamic> map) {
+    final int? id = _asNullableInt(map['id']);
+    if (id == null) {
+      throw const FormatException(
+        'BodyMeasurement row in backup JSON is missing a valid "id".',
+      );
+    }
+    final String? dateKey = _asNullableString(map['dateKey']);
+    if (dateKey == null) {
+      throw const FormatException(
+        'BodyMeasurement row in backup JSON is missing a valid "dateKey".',
+      );
+    }
+    return BodyMeasurement(
+      id: id,
+      dateKey: dateKey,
+      neckCm: _asNullableDouble(map['neckCm']),
+      chestCm: _asNullableDouble(map['chestCm']),
+      waistCm: _asNullableDouble(map['waistCm']),
+      hipsCm: _asNullableDouble(map['hipsCm']),
+      leftArmCm: _asNullableDouble(map['leftArmCm']),
+      rightArmCm: _asNullableDouble(map['rightArmCm']),
+      leftThighCm: _asNullableDouble(map['leftThighCm']),
+      rightThighCm: _asNullableDouble(map['rightThighCm']),
+      shouldersCm: _asNullableDouble(map['shouldersCm']),
+      forearmCm: _asNullableDouble(map['forearmCm']),
+      calfCm: _asNullableDouble(map['calfCm']),
+      navyBodyFatPct: _asNullableDouble(map['navyBodyFatPct']),
+      frontPhotoPath: _asNullableString(map['frontPhotoPath']),
+      sidePhotoPath: _asNullableString(map['sidePhotoPath']),
+      backPhotoPath: _asNullableString(map['backPhotoPath']),
+    );
+  }
+
+  static int? _asNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString().trim());
+  }
+
+  static int _asInt(dynamic value, int fallback) {
+    return _asNullableInt(value) ?? fallback;
+  }
+
+  static double? _asNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().trim());
+  }
+
+  static double _asDouble(dynamic value, double fallback) {
+    return _asNullableDouble(value) ?? fallback;
+  }
+
+  static bool _asBool(dynamic value, bool fallback) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final String normalized = value.trim().toLowerCase();
+      if (normalized == 'true' || normalized == '1') return true;
+      if (normalized == 'false' || normalized == '0') return false;
+    }
+    return fallback;
+  }
+
+  static String? _asNullableString(dynamic value) {
+    if (value == null) return null;
+    final String str = value.toString().trim();
+    return str.isEmpty ? null : str;
+  }
+
+  static String _asString(dynamic value, String fallback) {
+    if (value == null) return fallback;
+    return value.toString();
+  }
+
+  static String _asJsonText(dynamic value, String fallback) {
+    if (value == null) return fallback;
+    if (value is Map || value is List) {
+      return jsonEncode(value);
+    }
+    final String str = value.toString().trim();
+    return str.isEmpty ? fallback : str;
+  }
+
+  static String _normalizeChartAveragingMode(dynamic value) {
+    final String normalized = (value ?? '').toString().trim().toUpperCase();
+    return switch (normalized) {
+      'D' || 'W' || 'M' => normalized,
+      _ => 'D',
+    };
+  }
+
+  static String _normalizeStepSensitivity(dynamic value) {
+    final String normalized = (value ?? '').toString().trim().toLowerCase();
+    return switch (normalized) {
+      'strict' || 'balanced' || 'high' => normalized,
+      _ => 'balanced',
+    };
   }
 
   static String _fileTimestamp(DateTime dt) {

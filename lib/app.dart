@@ -39,15 +39,34 @@ class NutroFactorApp extends ConsumerStatefulWidget {
   ConsumerState<NutroFactorApp> createState() => _NutroFactorAppState();
 }
 
-class _NutroFactorAppState extends ConsumerState<NutroFactorApp> {
+class _NutroFactorAppState extends ConsumerState<NutroFactorApp>
+    with WidgetsBindingObserver {
   bool _bootstrapped = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.enableHardwareBootstrap) {
+      WidgetsBinding.instance.addObserver(this);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bootstrap();
     });
+  }
+
+  @override
+  void dispose() {
+    if (widget.enableHardwareBootstrap) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.enableHardwareBootstrap) {
+      ref.read(nutroActionsProvider).syncBackgroundSteps();
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -80,10 +99,17 @@ class _NutroFactorAppState extends ConsumerState<NutroFactorApp> {
     final profile = profileAsync.valueOrNull;
     final bool isDark = profile?.darkThemeMode ?? true;
     final bool highContrast = profile?.highContrastMode ?? false;
+    final bool studioColors = profile?.studioColorMode ?? true;
 
     final ThemeData theme = isDark
-        ? AppTheme.dark(highContrast: highContrast)
-        : AppTheme.light(highContrast: highContrast);
+        ? AppTheme.dark(
+            highContrast: highContrast,
+            studioColors: studioColors,
+          )
+        : AppTheme.light(
+            highContrast: highContrast,
+            studioColors: studioColors,
+          );
 
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
@@ -108,7 +134,9 @@ class _NutroFactorAppState extends ConsumerState<NutroFactorApp> {
           if (user == null || !user.onboardingCompleted) {
             return const OnboardingScreen();
           }
-          return const NutroShellScreen();
+          return NutroShellScreen(
+            enableHardwareBootstrap: widget.enableHardwareBootstrap,
+          );
         },
       ),
     );
@@ -153,12 +181,46 @@ class _MonochromeBootScreen extends StatelessWidget {
   }
 }
 
-/// Primary 5-tab monochrome application shell with Quick Action Center FAB.
-class NutroShellScreen extends ConsumerWidget {
-  const NutroShellScreen({super.key});
+/// Primary 5-tab application shell with Quick Action Center FAB.
+class NutroShellScreen extends ConsumerStatefulWidget {
+  const NutroShellScreen({
+    super.key,
+    this.enableHardwareBootstrap = true,
+  });
+
+  /// Allows widget tests to bypass platform notification/pedometer channels.
+  final bool enableHardwareBootstrap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NutroShellScreen> createState() => _NutroShellScreenState();
+}
+
+class _NutroShellScreenState extends ConsumerState<NutroShellScreen> {
+  bool _shellBootstrapped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureShellHardwareStarted();
+    });
+  }
+
+  Future<void> _ensureShellHardwareStarted() async {
+    if (_shellBootstrapped || !widget.enableHardwareBootstrap || !mounted) {
+      return;
+    }
+    _shellBootstrapped = true;
+    try {
+      await ref.read(nutroActionsProvider).syncHydrationReminders();
+      await ref.read(nutroActionsProvider).startPedometerBridge();
+    } catch (_) {
+      // Hardware channels degrade cleanly when unavailable.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mono = context.mono;
     final activeIndex = ref.watch(navTabIndexProvider);
     final dateKey = ref.watch(selectedDateKeyProvider);

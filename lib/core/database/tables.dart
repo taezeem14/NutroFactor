@@ -70,6 +70,39 @@ class UserProfiles extends Table {
   /// Theme polarity (`true` = Obsidian Dark primary, `false` = Light Monochrome).
   BoolColumn get darkThemeMode =>
       boolean().withDefault(const Constant(true))();
+
+  /// MacroFactor Studio accent color mode (`true`) vs pure monochrome (`false`).
+  BoolColumn get studioColorMode =>
+      boolean().withDefault(const Constant(true))();
+
+  /// JSON configuration defining dashboard card order and hidden sections.
+  TextColumn get dashboardLayoutJson => text().withDefault(
+        const Constant(
+          '{"order":["primary_focus","insights","pinned_nutrients","macro_rings","expenditure","steps","hydration","habits"],"hidden":[]}',
+        ),
+      )();
+
+  /// JSON array of nutrient keys pinned to the dashboard pinned-nutrients card.
+  TextColumn get pinnedNutrientsJson => text().withDefault(
+        const Constant(
+          '["proteinG","fiberG","sodiumMg","potassiumMg","magnesiumMg","vitDMcg"]',
+        ),
+      )();
+
+  /// Chart averaging window (`'D'` | `'W'` | `'M'`).
+  TextColumn get chartAveragingMode =>
+      text().withDefault(const Constant('D'))();
+
+  /// Whether background pedometer tracking remains always active.
+  BoolColumn get alwaysActiveSteps =>
+      boolean().withDefault(const Constant(true))();
+
+  /// Step detection sensitivity (`'strict'` | `'balanced'` | `'high'`).
+  TextColumn get stepSensitivity =>
+      text().withDefault(const Constant('balanced'))();
+
+  /// Optional user-calibrated step stride length in centimeters.
+  RealColumn get strideLengthCm => real().nullable()();
 }
 
 /// Daily scale weight records paired with gap-interpolated EWMA trend weights.
@@ -323,6 +356,12 @@ class BodyMeasurements extends Table {
   RealColumn get leftThighCm => real().nullable()();
 
   RealColumn get rightThighCm => real().nullable()();
+
+  RealColumn get shouldersCm => real().nullable()();
+
+  RealColumn get forearmCm => real().nullable()();
+
+  RealColumn get calfCm => real().nullable()();
 
   RealColumn get navyBodyFatPct => real().nullable()();
 

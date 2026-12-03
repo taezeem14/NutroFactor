@@ -97,6 +97,7 @@ class WellnessDao extends DatabaseAccessor<AppDatabase>
     required int deltaSteps,
     required double weightKg,
     required double heightCm,
+    double? customStrideCm,
   }) {
     return transaction(() async {
       final StepLog? existing = await getStepLogForDate(dateKey);
@@ -108,6 +109,7 @@ class WellnessDao extends DatabaseAccessor<AppDatabase>
       final double distanceKm = MacroAllocator.estimateStepDistanceKm(
         steps: totalSteps,
         heightCm: heightCm,
+        customStrideCm: customStrideCm,
       );
       final int activeMinutes = MacroAllocator.estimateActiveMinutes(totalSteps);
       final double burnKcal = MacroAllocator.estimateStepCalories(
@@ -139,6 +141,7 @@ class WellnessDao extends DatabaseAccessor<AppDatabase>
     required int lastHardwareBootReading,
     required double weightKg,
     required double heightCm,
+    double? customStrideCm,
   }) {
     return transaction(() async {
       final StepLog? existing = await getStepLogForDate(dateKey);
@@ -149,6 +152,7 @@ class WellnessDao extends DatabaseAccessor<AppDatabase>
       final double distanceKm = MacroAllocator.estimateStepDistanceKm(
         steps: totalSteps,
         heightCm: heightCm,
+        customStrideCm: customStrideCm,
       );
       final int activeMinutes = MacroAllocator.estimateActiveMinutes(totalSteps);
       final double burnKcal = MacroAllocator.estimateStepCalories(

@@ -88,4 +88,89 @@ class ProfileDao extends DatabaseAccessor<AppDatabase> with _$ProfileDaoMixin {
     );
     await upsertProfile(companion);
   }
+
+  /// Toggles MacroFactor Studio accent color mode (`true`) vs pure monochrome (`false`).
+  Future<void> setStudioColorMode(bool enabled) async {
+    await upsertProfile(
+      UserProfilesCompanion(studioColorMode: Value(enabled)),
+    );
+  }
+
+  /// Persists the serialized dashboard card ordering and hidden sections JSON.
+  Future<void> updateDashboardLayoutJson(String json) async {
+    final String trimmed = json.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    await upsertProfile(
+      UserProfilesCompanion(dashboardLayoutJson: Value(trimmed)),
+    );
+  }
+
+  /// Persists the serialized list of pinned dashboard nutrient keys JSON.
+  Future<void> updatePinnedNutrientsJson(String json) async {
+    final String trimmed = json.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    await upsertProfile(
+      UserProfilesCompanion(pinnedNutrientsJson: Value(trimmed)),
+    );
+  }
+
+  /// Updates the analytics chart averaging window (`'D'` | `'W'` | `'M'`).
+  Future<void> updateChartAveragingMode(String mode) async {
+    final String normalized = mode.trim().toUpperCase();
+    final String safeMode = switch (normalized) {
+      'D' || 'W' || 'M' => normalized,
+      _ => 'D',
+    };
+    await upsertProfile(
+      UserProfilesCompanion(chartAveragingMode: Value(safeMode)),
+    );
+  }
+
+  /// Updates background step tracking sensitivity and custom stride length settings.
+  Future<void> updateStepSettings({
+    bool? alwaysActiveSteps,
+    String? stepSensitivity,
+    double? strideLengthCm,
+    bool clearCustomStride = false,
+  }) async {
+    if (alwaysActiveSteps == null &&
+        stepSensitivity == null &&
+        strideLengthCm == null &&
+        !clearCustomStride) {
+      return;
+    }
+
+    Value<String> sensitivityValue = const Value<String>.absent();
+    if (stepSensitivity != null) {
+      final String normalized = stepSensitivity.trim().toLowerCase();
+      final String safeSensitivity = switch (normalized) {
+        'strict' || 'balanced' || 'high' => normalized,
+        _ => 'balanced',
+      };
+      sensitivityValue = Value<String>(safeSensitivity);
+    }
+
+    final Value<double?> strideValue;
+    if (clearCustomStride) {
+      strideValue = const Value<double?>(null);
+    } else if (strideLengthCm != null) {
+      strideValue = Value<double?>(strideLengthCm.clamp(25.0, 200.0).toDouble());
+    } else {
+      strideValue = const Value<double?>.absent();
+    }
+
+    await upsertProfile(
+      UserProfilesCompanion(
+        alwaysActiveSteps: alwaysActiveSteps != null
+            ? Value<bool>(alwaysActiveSteps)
+            : const Value<bool>.absent(),
+        stepSensitivity: sensitivityValue,
+        strideLengthCm: strideValue,
+      ),
+    );
+  }
 }

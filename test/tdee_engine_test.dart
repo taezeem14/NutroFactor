@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/notification_service.dart';
 import 'package:nutrofactor/core/services/pedometer_service.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
@@ -704,6 +705,63 @@ void main() {
       expect(
         tomorrowSlots.every((DateTime d) => d.day == 4),
         isTrue,
+      );
+    });
+  });
+
+  group('MacroAllocator.estimateStepDistanceKm & Studio Config', () {
+    test('uses customStrideCm when provided and heightCm fallback otherwise', () {
+      final double autoDist = MacroAllocator.estimateStepDistanceKm(
+        steps: 10000,
+        heightCm: 180.0,
+      );
+      expect(autoDist, closeTo(10000 * (180.0 * 0.414) / 100000.0, 1e-6));
+
+      final double customDist = MacroAllocator.estimateStepDistanceKm(
+        steps: 10000,
+        heightCm: 180.0,
+        customStrideCm: 80.0,
+      );
+      expect(customDist, closeTo(8.0, 1e-6));
+    });
+
+    test('DashboardLayoutConfig round-trips order, hidden modules, and fallbacks',
+        () {
+      const String customJson =
+          '{"order":["steps","expenditure","unknown_module"],"hidden":["hydration","invalid"]}';
+      final DashboardLayoutConfig config =
+          DashboardLayoutConfig.fromJson(customJson);
+
+      expect(config.order.first, 'steps');
+      expect(config.order[1], 'expenditure');
+      expect(
+        config.order.length,
+        DashboardLayoutConfig.allModuleIds.length,
+      );
+      expect(config.order.contains('unknown_module'), isFalse);
+      expect(config.hidden, <String>{'hydration'});
+      expect(config.isVisible('hydration'), isFalse);
+      expect(config.isVisible('steps'), isTrue);
+      expect(config.visibleOrder.contains('hydration'), isFalse);
+
+      final DashboardLayoutConfig reparsed =
+          DashboardLayoutConfig.fromJson(config.toJsonString());
+      expect(reparsed.order, config.order);
+      expect(reparsed.hidden, config.hidden);
+
+      final DashboardLayoutConfig fallback =
+          DashboardLayoutConfig.fromJson('{malformed json');
+      expect(fallback.order, DashboardLayoutConfig.allModuleIds);
+      expect(fallback.hidden, isEmpty);
+    });
+
+    test('parsePinnedNutrientsJson filters invalid entries and deduplicates', () {
+      expect(parsePinnedNutrientsJson(null), defaultPinnedNutrients);
+      expect(parsePinnedNutrientsJson('[]'), defaultPinnedNutrients);
+      expect(parsePinnedNutrientsJson('not-json'), defaultPinnedNutrients);
+      expect(
+        parsePinnedNutrientsJson('["proteinG","fiberG","proteinG",""]'),
+        <String>['proteinG', 'fiberG'],
       );
     });
   });

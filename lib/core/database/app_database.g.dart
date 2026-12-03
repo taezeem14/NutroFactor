@@ -199,6 +199,66 @@ class $UserProfilesTable extends UserProfiles
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("dark_theme_mode" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _studioColorModeMeta =
+      const VerificationMeta('studioColorMode');
+  @override
+  late final GeneratedColumn<bool> studioColorMode = GeneratedColumn<bool>(
+      'studio_color_mode', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("studio_color_mode" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _dashboardLayoutJsonMeta =
+      const VerificationMeta('dashboardLayoutJson');
+  @override
+  late final GeneratedColumn<String> dashboardLayoutJson = GeneratedColumn<
+          String>('dashboard_layout_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(
+          '{"order":["primary_focus","insights","pinned_nutrients","macro_rings","expenditure","steps","hydration","habits"],"hidden":[]}'));
+  static const VerificationMeta _pinnedNutrientsJsonMeta =
+      const VerificationMeta('pinnedNutrientsJson');
+  @override
+  late final GeneratedColumn<String> pinnedNutrientsJson = GeneratedColumn<
+          String>('pinned_nutrients_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(
+          '["proteinG","fiberG","sodiumMg","potassiumMg","magnesiumMg","vitDMcg"]'));
+  static const VerificationMeta _chartAveragingModeMeta =
+      const VerificationMeta('chartAveragingMode');
+  @override
+  late final GeneratedColumn<String> chartAveragingMode =
+      GeneratedColumn<String>('chart_averaging_mode', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('D'));
+  static const VerificationMeta _alwaysActiveStepsMeta =
+      const VerificationMeta('alwaysActiveSteps');
+  @override
+  late final GeneratedColumn<bool> alwaysActiveSteps = GeneratedColumn<bool>(
+      'always_active_steps', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("always_active_steps" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _stepSensitivityMeta =
+      const VerificationMeta('stepSensitivity');
+  @override
+  late final GeneratedColumn<String> stepSensitivity = GeneratedColumn<String>(
+      'step_sensitivity', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('balanced'));
+  static const VerificationMeta _strideLengthCmMeta =
+      const VerificationMeta('strideLengthCm');
+  @override
+  late final GeneratedColumn<double> strideLengthCm = GeneratedColumn<double>(
+      'stride_length_cm', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -223,7 +283,14 @@ class $UserProfilesTable extends UserProfiles
         highContrastMode,
         pinHash,
         onboardingCompleted,
-        darkThemeMode
+        darkThemeMode,
+        studioColorMode,
+        dashboardLayoutJson,
+        pinnedNutrientsJson,
+        chartAveragingMode,
+        alwaysActiveSteps,
+        stepSensitivity,
+        strideLengthCm
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -359,6 +426,48 @@ class $UserProfilesTable extends UserProfiles
           darkThemeMode.isAcceptableOrUnknown(
               data['dark_theme_mode']!, _darkThemeModeMeta));
     }
+    if (data.containsKey('studio_color_mode')) {
+      context.handle(
+          _studioColorModeMeta,
+          studioColorMode.isAcceptableOrUnknown(
+              data['studio_color_mode']!, _studioColorModeMeta));
+    }
+    if (data.containsKey('dashboard_layout_json')) {
+      context.handle(
+          _dashboardLayoutJsonMeta,
+          dashboardLayoutJson.isAcceptableOrUnknown(
+              data['dashboard_layout_json']!, _dashboardLayoutJsonMeta));
+    }
+    if (data.containsKey('pinned_nutrients_json')) {
+      context.handle(
+          _pinnedNutrientsJsonMeta,
+          pinnedNutrientsJson.isAcceptableOrUnknown(
+              data['pinned_nutrients_json']!, _pinnedNutrientsJsonMeta));
+    }
+    if (data.containsKey('chart_averaging_mode')) {
+      context.handle(
+          _chartAveragingModeMeta,
+          chartAveragingMode.isAcceptableOrUnknown(
+              data['chart_averaging_mode']!, _chartAveragingModeMeta));
+    }
+    if (data.containsKey('always_active_steps')) {
+      context.handle(
+          _alwaysActiveStepsMeta,
+          alwaysActiveSteps.isAcceptableOrUnknown(
+              data['always_active_steps']!, _alwaysActiveStepsMeta));
+    }
+    if (data.containsKey('step_sensitivity')) {
+      context.handle(
+          _stepSensitivityMeta,
+          stepSensitivity.isAcceptableOrUnknown(
+              data['step_sensitivity']!, _stepSensitivityMeta));
+    }
+    if (data.containsKey('stride_length_cm')) {
+      context.handle(
+          _strideLengthCmMeta,
+          strideLengthCm.isAcceptableOrUnknown(
+              data['stride_length_cm']!, _strideLengthCmMeta));
+    }
     return context;
   }
 
@@ -417,6 +526,22 @@ class $UserProfilesTable extends UserProfiles
           DriftSqlType.bool, data['${effectivePrefix}onboarding_completed'])!,
       darkThemeMode: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}dark_theme_mode'])!,
+      studioColorMode: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}studio_color_mode'])!,
+      dashboardLayoutJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}dashboard_layout_json'])!,
+      pinnedNutrientsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}pinned_nutrients_json'])!,
+      chartAveragingMode: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}chart_averaging_mode'])!,
+      alwaysActiveSteps: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}always_active_steps'])!,
+      stepSensitivity: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}step_sensitivity'])!,
+      strideLengthCm: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}stride_length_cm']),
     );
   }
 
@@ -470,6 +595,27 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
 
   /// Theme polarity (`true` = Obsidian Dark primary, `false` = Light Monochrome).
   final bool darkThemeMode;
+
+  /// MacroFactor Studio accent color mode (`true`) vs pure monochrome (`false`).
+  final bool studioColorMode;
+
+  /// JSON configuration defining dashboard card order and hidden sections.
+  final String dashboardLayoutJson;
+
+  /// JSON array of nutrient keys pinned to the dashboard pinned-nutrients card.
+  final String pinnedNutrientsJson;
+
+  /// Chart averaging window (`'D'` | `'W'` | `'M'`).
+  final String chartAveragingMode;
+
+  /// Whether background pedometer tracking remains always active.
+  final bool alwaysActiveSteps;
+
+  /// Step detection sensitivity (`'strict'` | `'balanced'` | `'high'`).
+  final String stepSensitivity;
+
+  /// Optional user-calibrated step stride length in centimeters.
+  final double? strideLengthCm;
   const UserProfile(
       {required this.id,
       required this.name,
@@ -493,7 +639,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       required this.highContrastMode,
       this.pinHash,
       required this.onboardingCompleted,
-      required this.darkThemeMode});
+      required this.darkThemeMode,
+      required this.studioColorMode,
+      required this.dashboardLayoutJson,
+      required this.pinnedNutrientsJson,
+      required this.chartAveragingMode,
+      required this.alwaysActiveSteps,
+      required this.stepSensitivity,
+      this.strideLengthCm});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -523,6 +676,15 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
     }
     map['onboarding_completed'] = Variable<bool>(onboardingCompleted);
     map['dark_theme_mode'] = Variable<bool>(darkThemeMode);
+    map['studio_color_mode'] = Variable<bool>(studioColorMode);
+    map['dashboard_layout_json'] = Variable<String>(dashboardLayoutJson);
+    map['pinned_nutrients_json'] = Variable<String>(pinnedNutrientsJson);
+    map['chart_averaging_mode'] = Variable<String>(chartAveragingMode);
+    map['always_active_steps'] = Variable<bool>(alwaysActiveSteps);
+    map['step_sensitivity'] = Variable<String>(stepSensitivity);
+    if (!nullToAbsent || strideLengthCm != null) {
+      map['stride_length_cm'] = Variable<double>(strideLengthCm);
+    }
     return map;
   }
 
@@ -553,6 +715,15 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           : Value(pinHash),
       onboardingCompleted: Value(onboardingCompleted),
       darkThemeMode: Value(darkThemeMode),
+      studioColorMode: Value(studioColorMode),
+      dashboardLayoutJson: Value(dashboardLayoutJson),
+      pinnedNutrientsJson: Value(pinnedNutrientsJson),
+      chartAveragingMode: Value(chartAveragingMode),
+      alwaysActiveSteps: Value(alwaysActiveSteps),
+      stepSensitivity: Value(stepSensitivity),
+      strideLengthCm: strideLengthCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(strideLengthCm),
     );
   }
 
@@ -588,6 +759,16 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       onboardingCompleted:
           serializer.fromJson<bool>(json['onboardingCompleted']),
       darkThemeMode: serializer.fromJson<bool>(json['darkThemeMode']),
+      studioColorMode: serializer.fromJson<bool>(json['studioColorMode']),
+      dashboardLayoutJson:
+          serializer.fromJson<String>(json['dashboardLayoutJson']),
+      pinnedNutrientsJson:
+          serializer.fromJson<String>(json['pinnedNutrientsJson']),
+      chartAveragingMode:
+          serializer.fromJson<String>(json['chartAveragingMode']),
+      alwaysActiveSteps: serializer.fromJson<bool>(json['alwaysActiveSteps']),
+      stepSensitivity: serializer.fromJson<String>(json['stepSensitivity']),
+      strideLengthCm: serializer.fromJson<double?>(json['strideLengthCm']),
     );
   }
   @override
@@ -618,6 +799,13 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       'pinHash': serializer.toJson<String?>(pinHash),
       'onboardingCompleted': serializer.toJson<bool>(onboardingCompleted),
       'darkThemeMode': serializer.toJson<bool>(darkThemeMode),
+      'studioColorMode': serializer.toJson<bool>(studioColorMode),
+      'dashboardLayoutJson': serializer.toJson<String>(dashboardLayoutJson),
+      'pinnedNutrientsJson': serializer.toJson<String>(pinnedNutrientsJson),
+      'chartAveragingMode': serializer.toJson<String>(chartAveragingMode),
+      'alwaysActiveSteps': serializer.toJson<bool>(alwaysActiveSteps),
+      'stepSensitivity': serializer.toJson<String>(stepSensitivity),
+      'strideLengthCm': serializer.toJson<double?>(strideLengthCm),
     };
   }
 
@@ -644,7 +832,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           bool? highContrastMode,
           Value<String?> pinHash = const Value.absent(),
           bool? onboardingCompleted,
-          bool? darkThemeMode}) =>
+          bool? darkThemeMode,
+          bool? studioColorMode,
+          String? dashboardLayoutJson,
+          String? pinnedNutrientsJson,
+          String? chartAveragingMode,
+          bool? alwaysActiveSteps,
+          String? stepSensitivity,
+          Value<double?> strideLengthCm = const Value.absent()}) =>
       UserProfile(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -671,6 +866,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
         pinHash: pinHash.present ? pinHash.value : this.pinHash,
         onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
         darkThemeMode: darkThemeMode ?? this.darkThemeMode,
+        studioColorMode: studioColorMode ?? this.studioColorMode,
+        dashboardLayoutJson: dashboardLayoutJson ?? this.dashboardLayoutJson,
+        pinnedNutrientsJson: pinnedNutrientsJson ?? this.pinnedNutrientsJson,
+        chartAveragingMode: chartAveragingMode ?? this.chartAveragingMode,
+        alwaysActiveSteps: alwaysActiveSteps ?? this.alwaysActiveSteps,
+        stepSensitivity: stepSensitivity ?? this.stepSensitivity,
+        strideLengthCm:
+            strideLengthCm.present ? strideLengthCm.value : this.strideLengthCm,
       );
   UserProfile copyWithCompanion(UserProfilesCompanion data) {
     return UserProfile(
@@ -727,6 +930,27 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       darkThemeMode: data.darkThemeMode.present
           ? data.darkThemeMode.value
           : this.darkThemeMode,
+      studioColorMode: data.studioColorMode.present
+          ? data.studioColorMode.value
+          : this.studioColorMode,
+      dashboardLayoutJson: data.dashboardLayoutJson.present
+          ? data.dashboardLayoutJson.value
+          : this.dashboardLayoutJson,
+      pinnedNutrientsJson: data.pinnedNutrientsJson.present
+          ? data.pinnedNutrientsJson.value
+          : this.pinnedNutrientsJson,
+      chartAveragingMode: data.chartAveragingMode.present
+          ? data.chartAveragingMode.value
+          : this.chartAveragingMode,
+      alwaysActiveSteps: data.alwaysActiveSteps.present
+          ? data.alwaysActiveSteps.value
+          : this.alwaysActiveSteps,
+      stepSensitivity: data.stepSensitivity.present
+          ? data.stepSensitivity.value
+          : this.stepSensitivity,
+      strideLengthCm: data.strideLengthCm.present
+          ? data.strideLengthCm.value
+          : this.strideLengthCm,
     );
   }
 
@@ -755,7 +979,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           ..write('highContrastMode: $highContrastMode, ')
           ..write('pinHash: $pinHash, ')
           ..write('onboardingCompleted: $onboardingCompleted, ')
-          ..write('darkThemeMode: $darkThemeMode')
+          ..write('darkThemeMode: $darkThemeMode, ')
+          ..write('studioColorMode: $studioColorMode, ')
+          ..write('dashboardLayoutJson: $dashboardLayoutJson, ')
+          ..write('pinnedNutrientsJson: $pinnedNutrientsJson, ')
+          ..write('chartAveragingMode: $chartAveragingMode, ')
+          ..write('alwaysActiveSteps: $alwaysActiveSteps, ')
+          ..write('stepSensitivity: $stepSensitivity, ')
+          ..write('strideLengthCm: $strideLengthCm')
           ..write(')'))
         .toString();
   }
@@ -784,7 +1015,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
         highContrastMode,
         pinHash,
         onboardingCompleted,
-        darkThemeMode
+        darkThemeMode,
+        studioColorMode,
+        dashboardLayoutJson,
+        pinnedNutrientsJson,
+        chartAveragingMode,
+        alwaysActiveSteps,
+        stepSensitivity,
+        strideLengthCm
       ]);
   @override
   bool operator ==(Object other) =>
@@ -812,7 +1050,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           other.highContrastMode == this.highContrastMode &&
           other.pinHash == this.pinHash &&
           other.onboardingCompleted == this.onboardingCompleted &&
-          other.darkThemeMode == this.darkThemeMode);
+          other.darkThemeMode == this.darkThemeMode &&
+          other.studioColorMode == this.studioColorMode &&
+          other.dashboardLayoutJson == this.dashboardLayoutJson &&
+          other.pinnedNutrientsJson == this.pinnedNutrientsJson &&
+          other.chartAveragingMode == this.chartAveragingMode &&
+          other.alwaysActiveSteps == this.alwaysActiveSteps &&
+          other.stepSensitivity == this.stepSensitivity &&
+          other.strideLengthCm == this.strideLengthCm);
 }
 
 class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
@@ -839,6 +1084,13 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
   final Value<String?> pinHash;
   final Value<bool> onboardingCompleted;
   final Value<bool> darkThemeMode;
+  final Value<bool> studioColorMode;
+  final Value<String> dashboardLayoutJson;
+  final Value<String> pinnedNutrientsJson;
+  final Value<String> chartAveragingMode;
+  final Value<bool> alwaysActiveSteps;
+  final Value<String> stepSensitivity;
+  final Value<double?> strideLengthCm;
   const UserProfilesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -863,6 +1115,13 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     this.pinHash = const Value.absent(),
     this.onboardingCompleted = const Value.absent(),
     this.darkThemeMode = const Value.absent(),
+    this.studioColorMode = const Value.absent(),
+    this.dashboardLayoutJson = const Value.absent(),
+    this.pinnedNutrientsJson = const Value.absent(),
+    this.chartAveragingMode = const Value.absent(),
+    this.alwaysActiveSteps = const Value.absent(),
+    this.stepSensitivity = const Value.absent(),
+    this.strideLengthCm = const Value.absent(),
   });
   UserProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -888,6 +1147,13 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     this.pinHash = const Value.absent(),
     this.onboardingCompleted = const Value.absent(),
     this.darkThemeMode = const Value.absent(),
+    this.studioColorMode = const Value.absent(),
+    this.dashboardLayoutJson = const Value.absent(),
+    this.pinnedNutrientsJson = const Value.absent(),
+    this.chartAveragingMode = const Value.absent(),
+    this.alwaysActiveSteps = const Value.absent(),
+    this.stepSensitivity = const Value.absent(),
+    this.strideLengthCm = const Value.absent(),
   });
   static Insertable<UserProfile> custom({
     Expression<int>? id,
@@ -913,6 +1179,13 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     Expression<String>? pinHash,
     Expression<bool>? onboardingCompleted,
     Expression<bool>? darkThemeMode,
+    Expression<bool>? studioColorMode,
+    Expression<String>? dashboardLayoutJson,
+    Expression<String>? pinnedNutrientsJson,
+    Expression<String>? chartAveragingMode,
+    Expression<bool>? alwaysActiveSteps,
+    Expression<String>? stepSensitivity,
+    Expression<double>? strideLengthCm,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -942,6 +1215,16 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       if (onboardingCompleted != null)
         'onboarding_completed': onboardingCompleted,
       if (darkThemeMode != null) 'dark_theme_mode': darkThemeMode,
+      if (studioColorMode != null) 'studio_color_mode': studioColorMode,
+      if (dashboardLayoutJson != null)
+        'dashboard_layout_json': dashboardLayoutJson,
+      if (pinnedNutrientsJson != null)
+        'pinned_nutrients_json': pinnedNutrientsJson,
+      if (chartAveragingMode != null)
+        'chart_averaging_mode': chartAveragingMode,
+      if (alwaysActiveSteps != null) 'always_active_steps': alwaysActiveSteps,
+      if (stepSensitivity != null) 'step_sensitivity': stepSensitivity,
+      if (strideLengthCm != null) 'stride_length_cm': strideLengthCm,
     });
   }
 
@@ -968,7 +1251,14 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       Value<bool>? highContrastMode,
       Value<String?>? pinHash,
       Value<bool>? onboardingCompleted,
-      Value<bool>? darkThemeMode}) {
+      Value<bool>? darkThemeMode,
+      Value<bool>? studioColorMode,
+      Value<String>? dashboardLayoutJson,
+      Value<String>? pinnedNutrientsJson,
+      Value<String>? chartAveragingMode,
+      Value<bool>? alwaysActiveSteps,
+      Value<String>? stepSensitivity,
+      Value<double?>? strideLengthCm}) {
     return UserProfilesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -995,6 +1285,13 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       pinHash: pinHash ?? this.pinHash,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       darkThemeMode: darkThemeMode ?? this.darkThemeMode,
+      studioColorMode: studioColorMode ?? this.studioColorMode,
+      dashboardLayoutJson: dashboardLayoutJson ?? this.dashboardLayoutJson,
+      pinnedNutrientsJson: pinnedNutrientsJson ?? this.pinnedNutrientsJson,
+      chartAveragingMode: chartAveragingMode ?? this.chartAveragingMode,
+      alwaysActiveSteps: alwaysActiveSteps ?? this.alwaysActiveSteps,
+      stepSensitivity: stepSensitivity ?? this.stepSensitivity,
+      strideLengthCm: strideLengthCm ?? this.strideLengthCm,
     );
   }
 
@@ -1073,6 +1370,29 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     if (darkThemeMode.present) {
       map['dark_theme_mode'] = Variable<bool>(darkThemeMode.value);
     }
+    if (studioColorMode.present) {
+      map['studio_color_mode'] = Variable<bool>(studioColorMode.value);
+    }
+    if (dashboardLayoutJson.present) {
+      map['dashboard_layout_json'] =
+          Variable<String>(dashboardLayoutJson.value);
+    }
+    if (pinnedNutrientsJson.present) {
+      map['pinned_nutrients_json'] =
+          Variable<String>(pinnedNutrientsJson.value);
+    }
+    if (chartAveragingMode.present) {
+      map['chart_averaging_mode'] = Variable<String>(chartAveragingMode.value);
+    }
+    if (alwaysActiveSteps.present) {
+      map['always_active_steps'] = Variable<bool>(alwaysActiveSteps.value);
+    }
+    if (stepSensitivity.present) {
+      map['step_sensitivity'] = Variable<String>(stepSensitivity.value);
+    }
+    if (strideLengthCm.present) {
+      map['stride_length_cm'] = Variable<double>(strideLengthCm.value);
+    }
     return map;
   }
 
@@ -1101,7 +1421,14 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
           ..write('highContrastMode: $highContrastMode, ')
           ..write('pinHash: $pinHash, ')
           ..write('onboardingCompleted: $onboardingCompleted, ')
-          ..write('darkThemeMode: $darkThemeMode')
+          ..write('darkThemeMode: $darkThemeMode, ')
+          ..write('studioColorMode: $studioColorMode, ')
+          ..write('dashboardLayoutJson: $dashboardLayoutJson, ')
+          ..write('pinnedNutrientsJson: $pinnedNutrientsJson, ')
+          ..write('chartAveragingMode: $chartAveragingMode, ')
+          ..write('alwaysActiveSteps: $alwaysActiveSteps, ')
+          ..write('stepSensitivity: $stepSensitivity, ')
+          ..write('strideLengthCm: $strideLengthCm')
           ..write(')'))
         .toString();
   }
@@ -5605,6 +5932,23 @@ class $BodyMeasurementsTable extends BodyMeasurements
   late final GeneratedColumn<double> rightThighCm = GeneratedColumn<double>(
       'right_thigh_cm', aliasedName, true,
       type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _shouldersCmMeta =
+      const VerificationMeta('shouldersCm');
+  @override
+  late final GeneratedColumn<double> shouldersCm = GeneratedColumn<double>(
+      'shoulders_cm', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _forearmCmMeta =
+      const VerificationMeta('forearmCm');
+  @override
+  late final GeneratedColumn<double> forearmCm = GeneratedColumn<double>(
+      'forearm_cm', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _calfCmMeta = const VerificationMeta('calfCm');
+  @override
+  late final GeneratedColumn<double> calfCm = GeneratedColumn<double>(
+      'calf_cm', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
   static const VerificationMeta _navyBodyFatPctMeta =
       const VerificationMeta('navyBodyFatPct');
   @override
@@ -5641,6 +5985,9 @@ class $BodyMeasurementsTable extends BodyMeasurements
         rightArmCm,
         leftThighCm,
         rightThighCm,
+        shouldersCm,
+        forearmCm,
+        calfCm,
         navyBodyFatPct,
         frontPhotoPath,
         sidePhotoPath,
@@ -5705,6 +6052,20 @@ class $BodyMeasurementsTable extends BodyMeasurements
           rightThighCm.isAcceptableOrUnknown(
               data['right_thigh_cm']!, _rightThighCmMeta));
     }
+    if (data.containsKey('shoulders_cm')) {
+      context.handle(
+          _shouldersCmMeta,
+          shouldersCm.isAcceptableOrUnknown(
+              data['shoulders_cm']!, _shouldersCmMeta));
+    }
+    if (data.containsKey('forearm_cm')) {
+      context.handle(_forearmCmMeta,
+          forearmCm.isAcceptableOrUnknown(data['forearm_cm']!, _forearmCmMeta));
+    }
+    if (data.containsKey('calf_cm')) {
+      context.handle(_calfCmMeta,
+          calfCm.isAcceptableOrUnknown(data['calf_cm']!, _calfCmMeta));
+    }
     if (data.containsKey('navy_body_fat_pct')) {
       context.handle(
           _navyBodyFatPctMeta,
@@ -5758,6 +6119,12 @@ class $BodyMeasurementsTable extends BodyMeasurements
           .read(DriftSqlType.double, data['${effectivePrefix}left_thigh_cm']),
       rightThighCm: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}right_thigh_cm']),
+      shouldersCm: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}shoulders_cm']),
+      forearmCm: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}forearm_cm']),
+      calfCm: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}calf_cm']),
       navyBodyFatPct: attachedDatabase.typeMapping.read(
           DriftSqlType.double, data['${effectivePrefix}navy_body_fat_pct']),
       frontPhotoPath: attachedDatabase.typeMapping.read(
@@ -5788,6 +6155,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
   final double? rightArmCm;
   final double? leftThighCm;
   final double? rightThighCm;
+  final double? shouldersCm;
+  final double? forearmCm;
+  final double? calfCm;
   final double? navyBodyFatPct;
   final String? frontPhotoPath;
   final String? sidePhotoPath;
@@ -5803,6 +6173,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       this.rightArmCm,
       this.leftThighCm,
       this.rightThighCm,
+      this.shouldersCm,
+      this.forearmCm,
+      this.calfCm,
       this.navyBodyFatPct,
       this.frontPhotoPath,
       this.sidePhotoPath,
@@ -5835,6 +6208,15 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
     }
     if (!nullToAbsent || rightThighCm != null) {
       map['right_thigh_cm'] = Variable<double>(rightThighCm);
+    }
+    if (!nullToAbsent || shouldersCm != null) {
+      map['shoulders_cm'] = Variable<double>(shouldersCm);
+    }
+    if (!nullToAbsent || forearmCm != null) {
+      map['forearm_cm'] = Variable<double>(forearmCm);
+    }
+    if (!nullToAbsent || calfCm != null) {
+      map['calf_cm'] = Variable<double>(calfCm);
     }
     if (!nullToAbsent || navyBodyFatPct != null) {
       map['navy_body_fat_pct'] = Variable<double>(navyBodyFatPct);
@@ -5877,6 +6259,14 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       rightThighCm: rightThighCm == null && nullToAbsent
           ? const Value.absent()
           : Value(rightThighCm),
+      shouldersCm: shouldersCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shouldersCm),
+      forearmCm: forearmCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forearmCm),
+      calfCm:
+          calfCm == null && nullToAbsent ? const Value.absent() : Value(calfCm),
       navyBodyFatPct: navyBodyFatPct == null && nullToAbsent
           ? const Value.absent()
           : Value(navyBodyFatPct),
@@ -5906,6 +6296,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       rightArmCm: serializer.fromJson<double?>(json['rightArmCm']),
       leftThighCm: serializer.fromJson<double?>(json['leftThighCm']),
       rightThighCm: serializer.fromJson<double?>(json['rightThighCm']),
+      shouldersCm: serializer.fromJson<double?>(json['shouldersCm']),
+      forearmCm: serializer.fromJson<double?>(json['forearmCm']),
+      calfCm: serializer.fromJson<double?>(json['calfCm']),
       navyBodyFatPct: serializer.fromJson<double?>(json['navyBodyFatPct']),
       frontPhotoPath: serializer.fromJson<String?>(json['frontPhotoPath']),
       sidePhotoPath: serializer.fromJson<String?>(json['sidePhotoPath']),
@@ -5926,6 +6319,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       'rightArmCm': serializer.toJson<double?>(rightArmCm),
       'leftThighCm': serializer.toJson<double?>(leftThighCm),
       'rightThighCm': serializer.toJson<double?>(rightThighCm),
+      'shouldersCm': serializer.toJson<double?>(shouldersCm),
+      'forearmCm': serializer.toJson<double?>(forearmCm),
+      'calfCm': serializer.toJson<double?>(calfCm),
       'navyBodyFatPct': serializer.toJson<double?>(navyBodyFatPct),
       'frontPhotoPath': serializer.toJson<String?>(frontPhotoPath),
       'sidePhotoPath': serializer.toJson<String?>(sidePhotoPath),
@@ -5944,6 +6340,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
           Value<double?> rightArmCm = const Value.absent(),
           Value<double?> leftThighCm = const Value.absent(),
           Value<double?> rightThighCm = const Value.absent(),
+          Value<double?> shouldersCm = const Value.absent(),
+          Value<double?> forearmCm = const Value.absent(),
+          Value<double?> calfCm = const Value.absent(),
           Value<double?> navyBodyFatPct = const Value.absent(),
           Value<String?> frontPhotoPath = const Value.absent(),
           Value<String?> sidePhotoPath = const Value.absent(),
@@ -5960,6 +6359,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
         leftThighCm: leftThighCm.present ? leftThighCm.value : this.leftThighCm,
         rightThighCm:
             rightThighCm.present ? rightThighCm.value : this.rightThighCm,
+        shouldersCm: shouldersCm.present ? shouldersCm.value : this.shouldersCm,
+        forearmCm: forearmCm.present ? forearmCm.value : this.forearmCm,
+        calfCm: calfCm.present ? calfCm.value : this.calfCm,
         navyBodyFatPct:
             navyBodyFatPct.present ? navyBodyFatPct.value : this.navyBodyFatPct,
         frontPhotoPath:
@@ -5985,6 +6387,10 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       rightThighCm: data.rightThighCm.present
           ? data.rightThighCm.value
           : this.rightThighCm,
+      shouldersCm:
+          data.shouldersCm.present ? data.shouldersCm.value : this.shouldersCm,
+      forearmCm: data.forearmCm.present ? data.forearmCm.value : this.forearmCm,
+      calfCm: data.calfCm.present ? data.calfCm.value : this.calfCm,
       navyBodyFatPct: data.navyBodyFatPct.present
           ? data.navyBodyFatPct.value
           : this.navyBodyFatPct,
@@ -6013,6 +6419,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
           ..write('rightArmCm: $rightArmCm, ')
           ..write('leftThighCm: $leftThighCm, ')
           ..write('rightThighCm: $rightThighCm, ')
+          ..write('shouldersCm: $shouldersCm, ')
+          ..write('forearmCm: $forearmCm, ')
+          ..write('calfCm: $calfCm, ')
           ..write('navyBodyFatPct: $navyBodyFatPct, ')
           ..write('frontPhotoPath: $frontPhotoPath, ')
           ..write('sidePhotoPath: $sidePhotoPath, ')
@@ -6033,6 +6442,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
       rightArmCm,
       leftThighCm,
       rightThighCm,
+      shouldersCm,
+      forearmCm,
+      calfCm,
       navyBodyFatPct,
       frontPhotoPath,
       sidePhotoPath,
@@ -6051,6 +6463,9 @@ class BodyMeasurement extends DataClass implements Insertable<BodyMeasurement> {
           other.rightArmCm == this.rightArmCm &&
           other.leftThighCm == this.leftThighCm &&
           other.rightThighCm == this.rightThighCm &&
+          other.shouldersCm == this.shouldersCm &&
+          other.forearmCm == this.forearmCm &&
+          other.calfCm == this.calfCm &&
           other.navyBodyFatPct == this.navyBodyFatPct &&
           other.frontPhotoPath == this.frontPhotoPath &&
           other.sidePhotoPath == this.sidePhotoPath &&
@@ -6068,6 +6483,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
   final Value<double?> rightArmCm;
   final Value<double?> leftThighCm;
   final Value<double?> rightThighCm;
+  final Value<double?> shouldersCm;
+  final Value<double?> forearmCm;
+  final Value<double?> calfCm;
   final Value<double?> navyBodyFatPct;
   final Value<String?> frontPhotoPath;
   final Value<String?> sidePhotoPath;
@@ -6083,6 +6501,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
     this.rightArmCm = const Value.absent(),
     this.leftThighCm = const Value.absent(),
     this.rightThighCm = const Value.absent(),
+    this.shouldersCm = const Value.absent(),
+    this.forearmCm = const Value.absent(),
+    this.calfCm = const Value.absent(),
     this.navyBodyFatPct = const Value.absent(),
     this.frontPhotoPath = const Value.absent(),
     this.sidePhotoPath = const Value.absent(),
@@ -6099,6 +6520,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
     this.rightArmCm = const Value.absent(),
     this.leftThighCm = const Value.absent(),
     this.rightThighCm = const Value.absent(),
+    this.shouldersCm = const Value.absent(),
+    this.forearmCm = const Value.absent(),
+    this.calfCm = const Value.absent(),
     this.navyBodyFatPct = const Value.absent(),
     this.frontPhotoPath = const Value.absent(),
     this.sidePhotoPath = const Value.absent(),
@@ -6115,6 +6539,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
     Expression<double>? rightArmCm,
     Expression<double>? leftThighCm,
     Expression<double>? rightThighCm,
+    Expression<double>? shouldersCm,
+    Expression<double>? forearmCm,
+    Expression<double>? calfCm,
     Expression<double>? navyBodyFatPct,
     Expression<String>? frontPhotoPath,
     Expression<String>? sidePhotoPath,
@@ -6131,6 +6558,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
       if (rightArmCm != null) 'right_arm_cm': rightArmCm,
       if (leftThighCm != null) 'left_thigh_cm': leftThighCm,
       if (rightThighCm != null) 'right_thigh_cm': rightThighCm,
+      if (shouldersCm != null) 'shoulders_cm': shouldersCm,
+      if (forearmCm != null) 'forearm_cm': forearmCm,
+      if (calfCm != null) 'calf_cm': calfCm,
       if (navyBodyFatPct != null) 'navy_body_fat_pct': navyBodyFatPct,
       if (frontPhotoPath != null) 'front_photo_path': frontPhotoPath,
       if (sidePhotoPath != null) 'side_photo_path': sidePhotoPath,
@@ -6149,6 +6579,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
       Value<double?>? rightArmCm,
       Value<double?>? leftThighCm,
       Value<double?>? rightThighCm,
+      Value<double?>? shouldersCm,
+      Value<double?>? forearmCm,
+      Value<double?>? calfCm,
       Value<double?>? navyBodyFatPct,
       Value<String?>? frontPhotoPath,
       Value<String?>? sidePhotoPath,
@@ -6164,6 +6597,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
       rightArmCm: rightArmCm ?? this.rightArmCm,
       leftThighCm: leftThighCm ?? this.leftThighCm,
       rightThighCm: rightThighCm ?? this.rightThighCm,
+      shouldersCm: shouldersCm ?? this.shouldersCm,
+      forearmCm: forearmCm ?? this.forearmCm,
+      calfCm: calfCm ?? this.calfCm,
       navyBodyFatPct: navyBodyFatPct ?? this.navyBodyFatPct,
       frontPhotoPath: frontPhotoPath ?? this.frontPhotoPath,
       sidePhotoPath: sidePhotoPath ?? this.sidePhotoPath,
@@ -6204,6 +6640,15 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
     if (rightThighCm.present) {
       map['right_thigh_cm'] = Variable<double>(rightThighCm.value);
     }
+    if (shouldersCm.present) {
+      map['shoulders_cm'] = Variable<double>(shouldersCm.value);
+    }
+    if (forearmCm.present) {
+      map['forearm_cm'] = Variable<double>(forearmCm.value);
+    }
+    if (calfCm.present) {
+      map['calf_cm'] = Variable<double>(calfCm.value);
+    }
     if (navyBodyFatPct.present) {
       map['navy_body_fat_pct'] = Variable<double>(navyBodyFatPct.value);
     }
@@ -6232,6 +6677,9 @@ class BodyMeasurementsCompanion extends UpdateCompanion<BodyMeasurement> {
           ..write('rightArmCm: $rightArmCm, ')
           ..write('leftThighCm: $leftThighCm, ')
           ..write('rightThighCm: $rightThighCm, ')
+          ..write('shouldersCm: $shouldersCm, ')
+          ..write('forearmCm: $forearmCm, ')
+          ..write('calfCm: $calfCm, ')
           ..write('navyBodyFatPct: $navyBodyFatPct, ')
           ..write('frontPhotoPath: $frontPhotoPath, ')
           ..write('sidePhotoPath: $sidePhotoPath, ')
@@ -6856,6 +7304,13 @@ typedef $$UserProfilesTableCreateCompanionBuilder = UserProfilesCompanion
   Value<String?> pinHash,
   Value<bool> onboardingCompleted,
   Value<bool> darkThemeMode,
+  Value<bool> studioColorMode,
+  Value<String> dashboardLayoutJson,
+  Value<String> pinnedNutrientsJson,
+  Value<String> chartAveragingMode,
+  Value<bool> alwaysActiveSteps,
+  Value<String> stepSensitivity,
+  Value<double?> strideLengthCm,
 });
 typedef $$UserProfilesTableUpdateCompanionBuilder = UserProfilesCompanion
     Function({
@@ -6882,6 +7337,13 @@ typedef $$UserProfilesTableUpdateCompanionBuilder = UserProfilesCompanion
   Value<String?> pinHash,
   Value<bool> onboardingCompleted,
   Value<bool> darkThemeMode,
+  Value<bool> studioColorMode,
+  Value<String> dashboardLayoutJson,
+  Value<String> pinnedNutrientsJson,
+  Value<String> chartAveragingMode,
+  Value<bool> alwaysActiveSteps,
+  Value<String> stepSensitivity,
+  Value<double?> strideLengthCm,
 });
 
 class $$UserProfilesTableFilterComposer
@@ -6970,6 +7432,34 @@ class $$UserProfilesTableFilterComposer
 
   ColumnFilters<bool> get darkThemeMode => $composableBuilder(
       column: $table.darkThemeMode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get studioColorMode => $composableBuilder(
+      column: $table.studioColorMode,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dashboardLayoutJson => $composableBuilder(
+      column: $table.dashboardLayoutJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get pinnedNutrientsJson => $composableBuilder(
+      column: $table.pinnedNutrientsJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get chartAveragingMode => $composableBuilder(
+      column: $table.chartAveragingMode,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get alwaysActiveSteps => $composableBuilder(
+      column: $table.alwaysActiveSteps,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stepSensitivity => $composableBuilder(
+      column: $table.stepSensitivity,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get strideLengthCm => $composableBuilder(
+      column: $table.strideLengthCm,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$UserProfilesTableOrderingComposer
@@ -7063,6 +7553,34 @@ class $$UserProfilesTableOrderingComposer
   ColumnOrderings<bool> get darkThemeMode => $composableBuilder(
       column: $table.darkThemeMode,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get studioColorMode => $composableBuilder(
+      column: $table.studioColorMode,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get dashboardLayoutJson => $composableBuilder(
+      column: $table.dashboardLayoutJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get pinnedNutrientsJson => $composableBuilder(
+      column: $table.pinnedNutrientsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get chartAveragingMode => $composableBuilder(
+      column: $table.chartAveragingMode,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get alwaysActiveSteps => $composableBuilder(
+      column: $table.alwaysActiveSteps,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stepSensitivity => $composableBuilder(
+      column: $table.stepSensitivity,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get strideLengthCm => $composableBuilder(
+      column: $table.strideLengthCm,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$UserProfilesTableAnnotationComposer
@@ -7142,6 +7660,27 @@ class $$UserProfilesTableAnnotationComposer
 
   GeneratedColumn<bool> get darkThemeMode => $composableBuilder(
       column: $table.darkThemeMode, builder: (column) => column);
+
+  GeneratedColumn<bool> get studioColorMode => $composableBuilder(
+      column: $table.studioColorMode, builder: (column) => column);
+
+  GeneratedColumn<String> get dashboardLayoutJson => $composableBuilder(
+      column: $table.dashboardLayoutJson, builder: (column) => column);
+
+  GeneratedColumn<String> get pinnedNutrientsJson => $composableBuilder(
+      column: $table.pinnedNutrientsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get chartAveragingMode => $composableBuilder(
+      column: $table.chartAveragingMode, builder: (column) => column);
+
+  GeneratedColumn<bool> get alwaysActiveSteps => $composableBuilder(
+      column: $table.alwaysActiveSteps, builder: (column) => column);
+
+  GeneratedColumn<String> get stepSensitivity => $composableBuilder(
+      column: $table.stepSensitivity, builder: (column) => column);
+
+  GeneratedColumn<double> get strideLengthCm => $composableBuilder(
+      column: $table.strideLengthCm, builder: (column) => column);
 }
 
 class $$UserProfilesTableTableManager extends RootTableManager<
@@ -7193,6 +7732,13 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             Value<String?> pinHash = const Value.absent(),
             Value<bool> onboardingCompleted = const Value.absent(),
             Value<bool> darkThemeMode = const Value.absent(),
+            Value<bool> studioColorMode = const Value.absent(),
+            Value<String> dashboardLayoutJson = const Value.absent(),
+            Value<String> pinnedNutrientsJson = const Value.absent(),
+            Value<String> chartAveragingMode = const Value.absent(),
+            Value<bool> alwaysActiveSteps = const Value.absent(),
+            Value<String> stepSensitivity = const Value.absent(),
+            Value<double?> strideLengthCm = const Value.absent(),
           }) =>
               UserProfilesCompanion(
             id: id,
@@ -7218,6 +7764,13 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             pinHash: pinHash,
             onboardingCompleted: onboardingCompleted,
             darkThemeMode: darkThemeMode,
+            studioColorMode: studioColorMode,
+            dashboardLayoutJson: dashboardLayoutJson,
+            pinnedNutrientsJson: pinnedNutrientsJson,
+            chartAveragingMode: chartAveragingMode,
+            alwaysActiveSteps: alwaysActiveSteps,
+            stepSensitivity: stepSensitivity,
+            strideLengthCm: strideLengthCm,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7243,6 +7796,13 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             Value<String?> pinHash = const Value.absent(),
             Value<bool> onboardingCompleted = const Value.absent(),
             Value<bool> darkThemeMode = const Value.absent(),
+            Value<bool> studioColorMode = const Value.absent(),
+            Value<String> dashboardLayoutJson = const Value.absent(),
+            Value<String> pinnedNutrientsJson = const Value.absent(),
+            Value<String> chartAveragingMode = const Value.absent(),
+            Value<bool> alwaysActiveSteps = const Value.absent(),
+            Value<String> stepSensitivity = const Value.absent(),
+            Value<double?> strideLengthCm = const Value.absent(),
           }) =>
               UserProfilesCompanion.insert(
             id: id,
@@ -7268,6 +7828,13 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             pinHash: pinHash,
             onboardingCompleted: onboardingCompleted,
             darkThemeMode: darkThemeMode,
+            studioColorMode: studioColorMode,
+            dashboardLayoutJson: dashboardLayoutJson,
+            pinnedNutrientsJson: pinnedNutrientsJson,
+            chartAveragingMode: chartAveragingMode,
+            alwaysActiveSteps: alwaysActiveSteps,
+            stepSensitivity: stepSensitivity,
+            strideLengthCm: strideLengthCm,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -9538,6 +10105,9 @@ typedef $$BodyMeasurementsTableCreateCompanionBuilder
   Value<double?> rightArmCm,
   Value<double?> leftThighCm,
   Value<double?> rightThighCm,
+  Value<double?> shouldersCm,
+  Value<double?> forearmCm,
+  Value<double?> calfCm,
   Value<double?> navyBodyFatPct,
   Value<String?> frontPhotoPath,
   Value<String?> sidePhotoPath,
@@ -9555,6 +10125,9 @@ typedef $$BodyMeasurementsTableUpdateCompanionBuilder
   Value<double?> rightArmCm,
   Value<double?> leftThighCm,
   Value<double?> rightThighCm,
+  Value<double?> shouldersCm,
+  Value<double?> forearmCm,
+  Value<double?> calfCm,
   Value<double?> navyBodyFatPct,
   Value<String?> frontPhotoPath,
   Value<String?> sidePhotoPath,
@@ -9599,6 +10172,15 @@ class $$BodyMeasurementsTableFilterComposer
 
   ColumnFilters<double> get rightThighCm => $composableBuilder(
       column: $table.rightThighCm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get shouldersCm => $composableBuilder(
+      column: $table.shouldersCm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get forearmCm => $composableBuilder(
+      column: $table.forearmCm, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get calfCm => $composableBuilder(
+      column: $table.calfCm, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<double> get navyBodyFatPct => $composableBuilder(
       column: $table.navyBodyFatPct,
@@ -9654,6 +10236,15 @@ class $$BodyMeasurementsTableOrderingComposer
   ColumnOrderings<double> get rightThighCm => $composableBuilder(
       column: $table.rightThighCm,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get shouldersCm => $composableBuilder(
+      column: $table.shouldersCm, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get forearmCm => $composableBuilder(
+      column: $table.forearmCm, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get calfCm => $composableBuilder(
+      column: $table.calfCm, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<double> get navyBodyFatPct => $composableBuilder(
       column: $table.navyBodyFatPct,
@@ -9711,6 +10302,15 @@ class $$BodyMeasurementsTableAnnotationComposer
   GeneratedColumn<double> get rightThighCm => $composableBuilder(
       column: $table.rightThighCm, builder: (column) => column);
 
+  GeneratedColumn<double> get shouldersCm => $composableBuilder(
+      column: $table.shouldersCm, builder: (column) => column);
+
+  GeneratedColumn<double> get forearmCm =>
+      $composableBuilder(column: $table.forearmCm, builder: (column) => column);
+
+  GeneratedColumn<double> get calfCm =>
+      $composableBuilder(column: $table.calfCm, builder: (column) => column);
+
   GeneratedColumn<double> get navyBodyFatPct => $composableBuilder(
       column: $table.navyBodyFatPct, builder: (column) => column);
 
@@ -9761,6 +10361,9 @@ class $$BodyMeasurementsTableTableManager extends RootTableManager<
             Value<double?> rightArmCm = const Value.absent(),
             Value<double?> leftThighCm = const Value.absent(),
             Value<double?> rightThighCm = const Value.absent(),
+            Value<double?> shouldersCm = const Value.absent(),
+            Value<double?> forearmCm = const Value.absent(),
+            Value<double?> calfCm = const Value.absent(),
             Value<double?> navyBodyFatPct = const Value.absent(),
             Value<String?> frontPhotoPath = const Value.absent(),
             Value<String?> sidePhotoPath = const Value.absent(),
@@ -9777,6 +10380,9 @@ class $$BodyMeasurementsTableTableManager extends RootTableManager<
             rightArmCm: rightArmCm,
             leftThighCm: leftThighCm,
             rightThighCm: rightThighCm,
+            shouldersCm: shouldersCm,
+            forearmCm: forearmCm,
+            calfCm: calfCm,
             navyBodyFatPct: navyBodyFatPct,
             frontPhotoPath: frontPhotoPath,
             sidePhotoPath: sidePhotoPath,
@@ -9793,6 +10399,9 @@ class $$BodyMeasurementsTableTableManager extends RootTableManager<
             Value<double?> rightArmCm = const Value.absent(),
             Value<double?> leftThighCm = const Value.absent(),
             Value<double?> rightThighCm = const Value.absent(),
+            Value<double?> shouldersCm = const Value.absent(),
+            Value<double?> forearmCm = const Value.absent(),
+            Value<double?> calfCm = const Value.absent(),
             Value<double?> navyBodyFatPct = const Value.absent(),
             Value<String?> frontPhotoPath = const Value.absent(),
             Value<String?> sidePhotoPath = const Value.absent(),
@@ -9809,6 +10418,9 @@ class $$BodyMeasurementsTableTableManager extends RootTableManager<
             rightArmCm: rightArmCm,
             leftThighCm: leftThighCm,
             rightThighCm: rightThighCm,
+            shouldersCm: shouldersCm,
+            forearmCm: forearmCm,
+            calfCm: calfCm,
             navyBodyFatPct: navyBodyFatPct,
             frontPhotoPath: frontPhotoPath,
             sidePhotoPath: sidePhotoPath,

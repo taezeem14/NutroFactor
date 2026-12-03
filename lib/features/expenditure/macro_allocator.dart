@@ -507,13 +507,18 @@ class MacroAllocator {
     return steps * weightKg * 0.00057;
   }
 
-  /// Estimates walking distance in kilometers from steps and stature (cm).
+  /// Estimates walking distance in kilometers from steps and stature (cm)
+  /// or an explicit calibrated [customStrideCm].
   static double estimateStepDistanceKm({
     required int steps,
     required double heightCm,
+    double? customStrideCm,
   }) {
     if (steps <= 0 || heightCm <= 0) return 0.0;
-    return steps * (heightCm * 0.414 / 100000.0);
+    final double strideCm = (customStrideCm != null && customStrideCm > 0)
+        ? customStrideCm
+        : heightCm * 0.414;
+    return steps * (strideCm / 100000.0);
   }
 
   /// Estimates brisk active minutes from daily step count (~100 steps/min).

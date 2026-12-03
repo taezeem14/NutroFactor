@@ -78,15 +78,17 @@ class ExpenditureCard extends ConsumerWidget {
 
     return MonoCard(
       padding: const EdgeInsets.all(16),
+      accentColor: mono.accentExpenditure,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const FaBadge(
+              FaBadge(
                 icon: FontAwesomeIcons.fireFlameCurved,
                 size: 36,
                 iconSize: 15,
+                accentColor: mono.accentExpenditure,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -151,8 +153,13 @@ class ExpenditureCard extends ConsumerWidget {
                       RollingNumber(
                         value: currentTdee,
                         decimals: 0,
-                        style: AppTypography.displayMetric(mono.emphasis)
-                            .copyWith(fontSize: 32),
+                        style: AppTypography.monoNumber(
+                          mono.studioColors
+                              ? mono.accentExpenditure
+                              : mono.emphasis,
+                          size: 32,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Padding(
@@ -177,6 +184,7 @@ class ExpenditureCard extends ConsumerWidget {
                 child: _WeightMetricTile(
                   icon: FontAwesomeIcons.waveSquare,
                   label: 'EWMA TREND',
+                  accentColor: mono.accentWeightTrend,
                   valueText: latestWeight != null
                       ? UnitFormatter.formatWeight(trendWeightKg, unitSystem)
                       : '-- ${UnitFormatter.weightUnit(unitSystem)}',
@@ -369,29 +377,42 @@ class _WeightMetricTile extends StatelessWidget {
     required this.label,
     required this.valueText,
     required this.subtext,
+    this.accentColor,
   });
 
   final IconData icon;
   final String label;
   final String valueText;
   final String subtext;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final Color? effectiveAccent =
+        (accentColor != null && mono.studioColors) ? accentColor : null;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: mono.elevated,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: mono.border, width: mono.borderWidth),
+        border: Border.all(
+          color: effectiveAccent != null
+              ? effectiveAccent.withValues(alpha: 0.35)
+              : mono.border,
+          width: mono.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              FaIcon(icon, size: 11, color: mono.secondary),
+              FaIcon(
+                icon,
+                size: 11,
+                color: effectiveAccent ?? mono.secondary,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -409,7 +430,7 @@ class _WeightMetricTile extends StatelessWidget {
           Text(
             valueText,
             style: AppTypography.monoNumber(
-              mono.emphasis,
+              effectiveAccent ?? mono.emphasis,
               size: 17,
               weight: FontWeight.w700,
             ),

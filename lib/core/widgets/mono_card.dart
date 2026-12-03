@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Matte monochromatic container with hairline 1px border geometry.
+/// Matte monochromatic container with hairline 1px border geometry and
+/// optional Studio top-edge accent indicator.
 ///
-/// Supports optional [header], [elevated] surface tone, and clipped [InkWell]
-/// ripple feedback when [onTap] or [onLongPress] is supplied.
+/// Supports optional [header], [elevated] surface tone, [accentColor] when
+/// `studioColors` is enabled, and clipped [InkWell] ripple feedback when
+/// [onTap] or [onLongPress] is supplied.
 class MonoCard extends StatelessWidget {
   const MonoCard({
     super.key,
@@ -14,11 +16,12 @@ class MonoCard extends StatelessWidget {
     this.elevated = false,
     this.padding = const EdgeInsets.all(16),
     this.margin,
-    this.borderRadius = 16,
+    this.borderRadius = 18,
     this.backgroundColor,
     this.borderColor,
     this.borderWidth,
     this.showHeaderDivider = false,
+    this.accentColor,
     this.onTap,
     this.onLongPress,
   });
@@ -33,6 +36,7 @@ class MonoCard extends StatelessWidget {
   final Color? borderColor;
   final double? borderWidth;
   final bool showHeaderDivider;
+  final Color? accentColor;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -43,6 +47,8 @@ class MonoCard extends StatelessWidget {
         backgroundColor ?? (elevated ? mono.elevated : mono.card);
     final Color resolvedBorder = borderColor ?? mono.border;
     final double resolvedBorderWidth = borderWidth ?? mono.borderWidth;
+    final Color? effectiveAccent =
+        (accentColor != null && mono.studioColors) ? accentColor : null;
     final BorderRadius radius = BorderRadius.circular(borderRadius);
     final bool isInteractive = onTap != null || onLongPress != null;
 
@@ -70,6 +76,16 @@ class MonoCard extends StatelessWidget {
             ),
     );
 
+    if (effectiveAccent != null) {
+      content = CustomPaint(
+        foregroundPainter: _CardAccentPainter(
+          color: effectiveAccent,
+          borderRadius: borderRadius,
+        ),
+        child: content,
+      );
+    }
+
     if (isInteractive) {
       content = Material(
         color: Colors.transparent,
@@ -88,8 +104,12 @@ class MonoCard extends StatelessWidget {
             onTap: onTap,
             onLongPress: onLongPress,
             borderRadius: radius,
-            splashColor: mono.primary.withValues(alpha: 0.07),
-            highlightColor: mono.primary.withValues(alpha: 0.04),
+            splashColor: (effectiveAccent ?? mono.primary).withValues(
+              alpha: 0.08,
+            ),
+            highlightColor: (effectiveAccent ?? mono.primary).withValues(
+              alpha: 0.04,
+            ),
             child: content,
           ),
         ),
@@ -115,5 +135,53 @@ class MonoCard extends StatelessWidget {
       return Padding(padding: margin!, child: content);
     }
     return content;
+  }
+}
+
+class _CardAccentPainter extends CustomPainter {
+  const _CardAccentPainter({
+    required this.color,
+    required this.borderRadius,
+  });
+
+  final Color color;
+  final double borderRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
+    final Rect glowRect = Rect.fromLTWH(0, 0, size.width, 28);
+    final Paint glowPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          color.withValues(alpha: 0.06),
+          color.withValues(alpha: 0.0),
+        ],
+      ).createShader(glowRect);
+    canvas.drawRect(glowRect, glowPaint);
+
+    final Rect lineRect = Rect.fromLTWH(0, 0, size.width, 2.0);
+    final Paint linePaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        stops: const <double>[0.04, 0.25, 0.75, 0.96],
+        colors: <Color>[
+          color.withValues(alpha: 0.0),
+          color.withValues(alpha: 0.78),
+          color.withValues(alpha: 0.78),
+          color.withValues(alpha: 0.0),
+        ],
+      ).createShader(lineRect);
+    canvas.drawRect(lineRect, linePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardAccentPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.borderRadius != borderRadius;
   }
 }

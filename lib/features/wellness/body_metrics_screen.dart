@@ -17,20 +17,24 @@ import '../../core/widgets/mono_card.dart';
 import '../../core/widgets/rolling_number.dart';
 import '../expenditure/tdee_engine.dart';
 
-/// 8-site anthropometric measurement tracker with live US Navy Body Fat %,
-/// Fat/Lean mass breakdown, unit-system awareness, and delta history.
+/// 11-site anthropometric measurement tracker with live US Navy Body Fat %,
+/// Fat/Lean mass breakdown, grouped anatomical comparison tables,
+/// unit-system awareness, and check-in delta history.
 class BodyMetricsScreen extends ConsumerWidget {
   const BodyMetricsScreen({super.key});
 
   static bool hasAnyCircumference(BodyMeasurement m) {
     return m.neckCm != null ||
+        m.shouldersCm != null ||
         m.chestCm != null ||
         m.waistCm != null ||
         m.hipsCm != null ||
         m.leftArmCm != null ||
         m.rightArmCm != null ||
+        m.forearmCm != null ||
         m.leftThighCm != null ||
         m.rightThighCm != null ||
+        m.calfCm != null ||
         m.navyBodyFatPct != null;
   }
 
@@ -60,7 +64,7 @@ class BodyMetricsScreen extends ConsumerWidget {
     await showMonoBottomSheet<void>(
       context: context,
       title: initial == null ? 'Log Measurements' : 'Edit Measurements',
-      subtitle: '8-site tape circumferences & live US Navy BF% solver',
+      subtitle: '11-site tape circumferences & live US Navy BF% solver',
       builder: (BuildContext _) => _LogMeasurementsSheet(initial: initial),
     );
   }
@@ -196,6 +200,8 @@ class BodyMetricsScreen extends ConsumerWidget {
               entries.isNotEmpty ? entries.first : null;
           final BodyMeasurement? prior =
               entries.length > 1 ? entries[1] : null;
+          final BodyMeasurement? baseline =
+              entries.length > 1 ? entries.last : null;
 
           final double? latestBf = latest != null
               ? resolveNavyBf(latest, sex: sex, heightCm: heightCm)
@@ -237,6 +243,8 @@ class BodyMetricsScreen extends ConsumerWidget {
                               Text(
                                 'US NAVY BODY FAT ESTIMATE',
                                 style: AppTypography.microLabel(mono.muted),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -244,15 +252,22 @@ class BodyMetricsScreen extends ConsumerWidget {
                                     ? 'Last check-in · ${_formatDateLabel(latest.dateKey)}'
                                     : 'No anthropometric check-in yet',
                                 style: AppTypography.caption(mono.secondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
-                        if (bfDelta != null)
+                        if (bfDelta != null) ...<Widget>[
+                          const SizedBox(width: 8),
                           _DeltaPill(
                             text:
                                 '${bfDelta >= 0 ? '+' : ''}${bfDelta.toStringAsFixed(1)}%',
+                            accentColor: bfDelta <= 0
+                                ? mono.accentCarbs
+                                : mono.accentExpenditure,
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -337,50 +352,14 @@ class BodyMetricsScreen extends ConsumerWidget {
 
               const SizedBox(height: 14),
 
-              // 8-Site Circumference Summary Card
-              MonoCard(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                '8-SITE CIRCUMFERENCES',
-                                style: AppTypography.microLabel(mono.muted),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Tape Measurements (${UnitFormatter.lengthUnit(unitSystem)})',
-                                style: AppTypography.title(mono.primary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () =>
-                              _openLogSheet(context, initial: latest),
-                          icon: FaIcon(
-                            FontAwesomeIcons.plus,
-                            size: 12,
-                            color: mono.primary,
-                          ),
-                          label: const Text('Log Measurements'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _SiteSummaryGrid(
-                      latest: latest,
-                      prior: prior,
-                      unitSystem: unitSystem,
-                    ),
-                  ],
-                ),
+              // Grouped Anatomical Tape Measurement Comparison Table
+              _TapeComparisonSection(
+                latest: latest,
+                prior: prior,
+                baseline: baseline,
+                hasMultipleEntries: entries.length > 2,
+                unitSystem: unitSystem,
+                onLogTap: () => _openLogSheet(context, initial: latest),
               ),
 
               const SizedBox(height: 18),
@@ -389,9 +368,13 @@ class BodyMetricsScreen extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    'CHECK-IN HISTORY',
-                    style: AppTypography.microLabel(mono.muted),
+                  Expanded(
+                    child: Text(
+                      'CHECK-IN HISTORY',
+                      style: AppTypography.microLabel(mono.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   Text(
                     '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
@@ -415,10 +398,11 @@ class BodyMetricsScreen extends ConsumerWidget {
                       Text(
                         'Start Your Measurement Baseline',
                         style: AppTypography.title(mono.primary),
+                        textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Track circumference shifts across all 8 anatomical sites to detect recomposition even when scale weight plateaus.',
+                        'Track circumference shifts across all 11 anatomical sites to detect recomposition even when scale weight plateaus.',
                         textAlign: TextAlign.center,
                         style: AppTypography.bodyMuted(mono.secondary),
                       ),
@@ -466,7 +450,7 @@ class BodyMetricsScreen extends ConsumerWidget {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
-                              FaBadge(
+                              const FaBadge(
                                 icon: FontAwesomeIcons.calendarDay,
                                 size: 34,
                                 iconSize: 13,
@@ -480,12 +464,16 @@ class BodyMetricsScreen extends ConsumerWidget {
                                       _formatDateLabel(entry.dateKey),
                                       style: AppTypography.title(mono.primary)
                                           .copyWith(fontSize: 15),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       _siteCountSummary(entry),
                                       style: AppTypography.caption(
                                         mono.secondary,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
@@ -567,20 +555,33 @@ class BodyMetricsScreen extends ConsumerWidget {
     }
   }
 
+  static String _formatShortDate(String? dateKey) {
+    if (dateKey == null) return '--';
+    try {
+      final DateTime dt = AppDatabase.parseDateKey(dateKey);
+      return DateFormat('MMM d').format(dt);
+    } catch (_) {
+      return dateKey;
+    }
+  }
+
   static String _siteCountSummary(BodyMeasurement m) {
     final List<String> logged = <String>[
       if (m.neckCm != null) 'Neck',
+      if (m.shouldersCm != null) 'Shoulders',
       if (m.chestCm != null) 'Chest',
       if (m.waistCm != null) 'Waist',
       if (m.hipsCm != null) 'Hips',
       if (m.leftArmCm != null) 'L Arm',
       if (m.rightArmCm != null) 'R Arm',
+      if (m.forearmCm != null) 'Forearm',
       if (m.leftThighCm != null) 'L Thigh',
       if (m.rightThighCm != null) 'R Thigh',
+      if (m.calfCm != null) 'Calf',
     ];
     if (logged.isEmpty) return 'No tape sites logged';
     if (logged.length <= 4) return logged.join(' · ');
-    return '${logged.length} of 8 sites logged';
+    return '${logged.length} of 11 sites logged';
   }
 
   static String _formatSignedLengthDelta(double deltaCm, String unitSystem) {
@@ -631,12 +632,16 @@ class _CompositionStat extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: AppTypography.monoNumber(
-              mono.emphasis,
-              size: 15,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                mono.emphasis,
+                size: 15,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -646,23 +651,31 @@ class _CompositionStat extends StatelessWidget {
 }
 
 class _DeltaPill extends StatelessWidget {
-  const _DeltaPill({required this.text});
+  const _DeltaPill({
+    required this.text,
+    this.accentColor,
+  });
 
   final String text;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final Color color = accentColor ?? mono.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: mono.card,
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: mono.border, width: mono.borderWidth),
+        border: Border.all(
+          color: color.withValues(alpha: 0.34),
+          width: mono.borderWidth,
+        ),
       ),
       child: Text(
         text,
-        style: AppTypography.caption(mono.primary).copyWith(
+        style: AppTypography.caption(color).copyWith(
           fontWeight: FontWeight.w700,
           fontFeatures: AppTypography.tabularFigures,
         ),
@@ -671,113 +684,621 @@ class _DeltaPill extends StatelessWidget {
   }
 }
 
-class _SiteSummaryGrid extends StatelessWidget {
-  const _SiteSummaryGrid({
+// =============================================================================
+// Grouped Anatomical Tape Measurement Comparison Table
+// =============================================================================
+
+class _TapeSiteSpec {
+  const _TapeSiteSpec({
+    required this.label,
+    required this.latestCm,
+    required this.compareCm,
+  });
+
+  final String label;
+  final double? latestCm;
+  final double? compareCm;
+}
+
+class _TapeComparisonSection extends StatefulWidget {
+  const _TapeComparisonSection({
     required this.latest,
     required this.prior,
+    required this.baseline,
+    required this.hasMultipleEntries,
     required this.unitSystem,
+    required this.onLogTap,
   });
 
   final BodyMeasurement? latest;
   final BodyMeasurement? prior;
+  final BodyMeasurement? baseline;
+  final bool hasMultipleEntries;
+  final String unitSystem;
+  final VoidCallback onLogTap;
+
+  @override
+  State<_TapeComparisonSection> createState() => _TapeComparisonSectionState();
+}
+
+class _TapeComparisonSectionState extends State<_TapeComparisonSection> {
+  bool _compareBaseline = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final BodyMeasurement? latest = widget.latest;
+    final BodyMeasurement? compare =
+        _compareBaseline && widget.hasMultipleEntries
+            ? widget.baseline
+            : widget.prior;
+    final String unit = UnitFormatter.lengthUnit(widget.unitSystem);
+
+    final String latestDateLabel = latest != null
+        ? BodyMetricsScreen._formatShortDate(latest.dateKey)
+        : 'Latest';
+    final String compareDateLabel = compare != null
+        ? BodyMetricsScreen._formatShortDate(compare.dateKey)
+        : (_compareBaseline ? 'Baseline' : 'Prior');
+
+    final List<_TapeSiteSpec> upperBody = <_TapeSiteSpec>[
+      _TapeSiteSpec(
+        label: 'Neck',
+        latestCm: latest?.neckCm,
+        compareCm: compare?.neckCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Shoulders',
+        latestCm: latest?.shouldersCm,
+        compareCm: compare?.shouldersCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Chest',
+        latestCm: latest?.chestCm,
+        compareCm: compare?.chestCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Waist',
+        latestCm: latest?.waistCm,
+        compareCm: compare?.waistCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Hips',
+        latestCm: latest?.hipsCm,
+        compareCm: compare?.hipsCm,
+      ),
+    ];
+
+    final List<_TapeSiteSpec> arms = <_TapeSiteSpec>[
+      _TapeSiteSpec(
+        label: 'Left Arm',
+        latestCm: latest?.leftArmCm,
+        compareCm: compare?.leftArmCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Right Arm',
+        latestCm: latest?.rightArmCm,
+        compareCm: compare?.rightArmCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Forearm',
+        latestCm: latest?.forearmCm,
+        compareCm: compare?.forearmCm,
+      ),
+    ];
+
+    final List<_TapeSiteSpec> legs = <_TapeSiteSpec>[
+      _TapeSiteSpec(
+        label: 'Left Thigh',
+        latestCm: latest?.leftThighCm,
+        compareCm: compare?.leftThighCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Right Thigh',
+        latestCm: latest?.rightThighCm,
+        compareCm: compare?.rightThighCm,
+      ),
+      _TapeSiteSpec(
+        label: 'Calf',
+        latestCm: latest?.calfCm,
+        compareCm: compare?.calfCm,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // Comparison Header Card
+        MonoCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: mono.accentWeightTrend.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: mono.accentWeightTrend.withValues(alpha: 0.34),
+                        width: mono.borderWidth,
+                      ),
+                    ),
+                    child: Center(
+                      child: FaIcon(
+                        FontAwesomeIcons.rulerHorizontal,
+                        size: 14,
+                        color: mono.accentWeightTrend,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Easily Compare Tape Measurements',
+                          style: AppTypography.title(mono.primary),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '11 anatomical sites ($unit) · $latestDateLabel vs $compareDateLabel',
+                          style: AppTypography.caption(mono.secondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  if (widget.hasMultipleEntries)
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: mono.elevated,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: mono.border,
+                            width: mono.borderWidth,
+                          ),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: _CompareTogglePill(
+                                label: 'vs Previous',
+                                selected: !_compareBaseline,
+                                onTap: () {
+                                  if (_compareBaseline) {
+                                    HapticService.selection();
+                                    setState(() => _compareBaseline = false);
+                                  }
+                                },
+                              ),
+                            ),
+                            Expanded(
+                              child: _CompareTogglePill(
+                                label: 'vs Baseline',
+                                selected: _compareBaseline,
+                                onTap: () {
+                                  if (!_compareBaseline) {
+                                    HapticService.selection();
+                                    setState(() => _compareBaseline = true);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: Text(
+                        latest == null
+                            ? 'Log your first check-in to unlock comparisons'
+                            : compare == null
+                                ? 'Log one more check-in to see directional deltas'
+                                : 'Comparing latest vs prior check-in',
+                        style: AppTypography.caption(mono.secondary),
+                      ),
+                    ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: widget.onLogTap,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: FaIcon(
+                      FontAwesomeIcons.plus,
+                      size: 11,
+                      color: mono.primary,
+                    ),
+                    label: Text(
+                      latest == null ? 'Log' : 'Update',
+                      style: AppTypography.caption(mono.primary).copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Group 1: Upper Body
+        _AnatomicalGroupCard(
+          groupTitle: 'Upper Body',
+          icon: FontAwesomeIcons.user,
+          accentColor: mono.accentEnergyBalance,
+          latestDateLabel: latestDateLabel,
+          compareDateLabel: compareDateLabel,
+          sites: upperBody,
+          unitSystem: widget.unitSystem,
+        ),
+        const SizedBox(height: 10),
+
+        // Group 2: Arms
+        _AnatomicalGroupCard(
+          groupTitle: 'Arms',
+          icon: FontAwesomeIcons.dumbbell,
+          accentColor: mono.accentExpenditure,
+          latestDateLabel: latestDateLabel,
+          compareDateLabel: compareDateLabel,
+          sites: arms,
+          unitSystem: widget.unitSystem,
+        ),
+        const SizedBox(height: 10),
+
+        // Group 3: Legs
+        _AnatomicalGroupCard(
+          groupTitle: 'Legs',
+          icon: FontAwesomeIcons.personWalking,
+          accentColor: mono.accentCarbs,
+          latestDateLabel: latestDateLabel,
+          compareDateLabel: compareDateLabel,
+          sites: legs,
+          unitSystem: widget.unitSystem,
+        ),
+      ],
+    );
+  }
+}
+
+class _CompareTogglePill extends StatelessWidget {
+  const _CompareTogglePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? mono.emphasis : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: AppTypography.caption(
+              selected ? mono.onEmphasis : mono.secondary,
+            ).copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnatomicalGroupCard extends StatelessWidget {
+  const _AnatomicalGroupCard({
+    required this.groupTitle,
+    required this.icon,
+    required this.accentColor,
+    required this.latestDateLabel,
+    required this.compareDateLabel,
+    required this.sites,
+    required this.unitSystem,
+  });
+
+  final String groupTitle;
+  final IconData icon;
+  final Color accentColor;
+  final String latestDateLabel;
+  final String compareDateLabel;
+  final List<_TapeSiteSpec> sites;
   final String unitSystem;
 
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
-    final List<({String label, double? current, double? previous})> sites =
-        <({String label, double? current, double? previous})>[
-      (label: 'Neck', current: latest?.neckCm, previous: prior?.neckCm),
-      (label: 'Chest', current: latest?.chestCm, previous: prior?.chestCm),
-      (label: 'Waist', current: latest?.waistCm, previous: prior?.waistCm),
-      (label: 'Hips', current: latest?.hipsCm, previous: prior?.hipsCm),
-      (
-        label: 'Left Arm',
-        current: latest?.leftArmCm,
-        previous: prior?.leftArmCm,
-      ),
-      (
-        label: 'Right Arm',
-        current: latest?.rightArmCm,
-        previous: prior?.rightArmCm,
-      ),
-      (
-        label: 'Left Thigh',
-        current: latest?.leftThighCm,
-        previous: prior?.leftThighCm,
-      ),
-      (
-        label: 'Right Thigh',
-        current: latest?.rightThighCm,
-        previous: prior?.rightThighCm,
-      ),
-    ];
+    final String unit = UnitFormatter.lengthUnit(unitSystem);
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: sites.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 2.35,
-      ),
-      itemBuilder: (BuildContext context, int index) {
-        final ({String label, double? current, double? previous}) site =
-            sites[index];
-        final double? deltaCm = site.current != null && site.previous != null
-            ? site.current! - site.previous!
-            : null;
-        final double? deltaDisplay = deltaCm != null
-            ? UnitFormatter.displayLength(deltaCm, unitSystem)
-            : null;
-
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: mono.elevated,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: mono.border, width: mono.borderWidth),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
+    return MonoCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // Group Section Header + Table Column Headers
+          Row(
             children: <Widget>[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  Text(
-                    site.label.toUpperCase(),
-                    style: AppTypography.microLabel(mono.muted).copyWith(
-                      fontSize: 9.5,
-                    ),
-                  ),
-                  if (deltaDisplay != null && deltaDisplay.abs() >= 0.05)
-                    Text(
-                      '${deltaDisplay >= 0 ? '+' : ''}${deltaDisplay.toStringAsFixed(1)}',
-                      style: AppTypography.caption(mono.secondary).copyWith(
-                        fontSize: 10,
-                        fontFeatures: AppTypography.tabularFigures,
+              Expanded(
+                flex: 4,
+                child: Row(
+                  children: <Widget>[
+                    FaIcon(icon, size: 12, color: accentColor),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        groupTitle.toUpperCase(),
+                        style: AppTypography.microLabel(mono.primary).copyWith(
+                          letterSpacing: 1.0,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                site.current != null
-                    ? UnitFormatter.formatLength(site.current!, unitSystem)
-                    : '--',
-                style: AppTypography.monoNumber(
-                  site.current != null ? mono.emphasis : mono.muted,
-                  size: 16,
-                  weight: FontWeight.w700,
+              Expanded(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    compareDateLabel.toUpperCase(),
+                    style: AppTypography.microLabel(mono.muted).copyWith(
+                      fontSize: 9,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    latestDateLabel.toUpperCase(),
+                    style: AppTypography.microLabel(mono.secondary).copyWith(
+                      fontSize: 9,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'CHANGE',
+                    style: AppTypography.microLabel(mono.muted).copyWith(
+                      fontSize: 9,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 8),
+          Divider(color: mono.border, height: 1),
+
+          for (int i = 0; i < sites.length; i++) ...<Widget>[
+            _AnatomicalComparisonRow(
+              spec: sites[i],
+              unit: unit,
+              unitSystem: unitSystem,
+            ),
+            if (i < sites.length - 1)
+              Divider(
+                color: mono.border.withValues(alpha: 0.55),
+                height: 1,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AnatomicalComparisonRow extends StatelessWidget {
+  const _AnatomicalComparisonRow({
+    required this.spec,
+    required this.unit,
+    required this.unitSystem,
+  });
+
+  final _TapeSiteSpec spec;
+  final String unit;
+  final String unitSystem;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final String compareText = spec.compareCm != null
+        ? UnitFormatter.formatLength(spec.compareCm!, unitSystem)
+        : '--';
+    final String latestText = spec.latestCm != null
+        ? UnitFormatter.formatLength(spec.latestCm!, unitSystem)
+        : '--';
+
+    final double? deltaCm = spec.latestCm != null && spec.compareCm != null
+        ? spec.latestCm! - spec.compareCm!
+        : null;
+    final double? deltaDisp = deltaCm != null
+        ? UnitFormatter.displayLength(deltaCm, unitSystem)
+        : null;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            flex: 4,
+            child: Text(
+              spec.label,
+              style: AppTypography.subtitle(mono.primary).copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                compareText,
+                style: AppTypography.monoNumber(
+                  spec.compareCm != null ? mono.secondary : mono.muted,
+                  size: 12.5,
+                  weight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                latestText,
+                style: AppTypography.monoNumber(
+                  spec.latestCm != null ? mono.emphasis : mono.muted,
+                  size: 13,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: _DirectionalDeltaChip(
+                  deltaDisplay: deltaDisp,
+                  unit: unit,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DirectionalDeltaChip extends StatelessWidget {
+  const _DirectionalDeltaChip({
+    required this.deltaDisplay,
+    required this.unit,
+  });
+
+  final double? deltaDisplay;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    if (deltaDisplay == null) {
+      return Text(
+        '--',
+        style: AppTypography.monoNumber(
+          mono.muted,
+          size: 12,
+          weight: FontWeight.w500,
+        ),
+      );
+    }
+
+    if (deltaDisplay!.abs() < 0.05) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: mono.elevated,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: mono.border, width: mono.borderWidth),
+        ),
+        child: Text(
+          '0.0 $unit',
+          style: AppTypography.monoNumber(
+            mono.secondary,
+            size: 10.5,
+            weight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    final bool isPositive = deltaDisplay! > 0;
+    final Color chipColor =
+        isPositive ? mono.accentEnergyBalance : mono.accentExpenditure;
+    final String arrow = isPositive ? '↗' : '↘';
+    final String sign = isPositive ? '+' : '';
+    final String label = '$arrow $sign${deltaDisplay!.toStringAsFixed(1)} $unit';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: chipColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: chipColor.withValues(alpha: 0.34),
+          width: mono.borderWidth,
+        ),
+      ),
+      child: Text(
+        label,
+        style: AppTypography.monoNumber(
+          chipColor,
+          size: 10.5,
+          weight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -807,31 +1328,46 @@ class _HistoryMetricChip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                label,
-                style: AppTypography.microLabel(mono.muted).copyWith(
-                  fontSize: 9.5,
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTypography.microLabel(mono.muted).copyWith(
+                    fontSize: 9.5,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (delta != null)
-                Text(
-                  delta!,
-                  style: AppTypography.caption(mono.secondary).copyWith(
-                    fontSize: 10.5,
-                    fontFeatures: AppTypography.tabularFigures,
+              if (delta != null) ...<Widget>[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      delta!,
+                      style: AppTypography.caption(mono.secondary).copyWith(
+                        fontSize: 10.5,
+                        fontFeatures: AppTypography.tabularFigures,
+                      ),
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: AppTypography.monoNumber(
-              mono.emphasis,
-              size: 16,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                mono.emphasis,
+                size: 16,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -857,13 +1393,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
   bool _controllersInitialized = false;
 
   late final TextEditingController _neckCtrl;
+  late final TextEditingController _shouldersCtrl;
   late final TextEditingController _chestCtrl;
   late final TextEditingController _waistCtrl;
   late final TextEditingController _hipsCtrl;
   late final TextEditingController _leftArmCtrl;
   late final TextEditingController _rightArmCtrl;
+  late final TextEditingController _forearmCtrl;
   late final TextEditingController _leftThighCtrl;
   late final TextEditingController _rightThighCtrl;
+  late final TextEditingController _calfCtrl;
 
   @override
   void initState() {
@@ -871,13 +1410,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
     _dateKey = widget.initial?.dateKey ??
         AppDatabase.formatDateKey(DateTime.now());
     _neckCtrl = TextEditingController();
+    _shouldersCtrl = TextEditingController();
     _chestCtrl = TextEditingController();
     _waistCtrl = TextEditingController();
     _hipsCtrl = TextEditingController();
     _leftArmCtrl = TextEditingController();
     _rightArmCtrl = TextEditingController();
+    _forearmCtrl = TextEditingController();
     _leftThighCtrl = TextEditingController();
     _rightThighCtrl = TextEditingController();
+    _calfCtrl = TextEditingController();
 
     for (final TextEditingController c in <TextEditingController>[
       _neckCtrl,
@@ -891,13 +1433,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
   @override
   void dispose() {
     _neckCtrl.dispose();
+    _shouldersCtrl.dispose();
     _chestCtrl.dispose();
     _waistCtrl.dispose();
     _hipsCtrl.dispose();
     _leftArmCtrl.dispose();
     _rightArmCtrl.dispose();
+    _forearmCtrl.dispose();
     _leftThighCtrl.dispose();
     _rightThighCtrl.dispose();
+    _calfCtrl.dispose();
     super.dispose();
   }
 
@@ -914,13 +1459,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
     }
 
     _neckCtrl.text = fmt(m?.neckCm);
+    _shouldersCtrl.text = fmt(m?.shouldersCm);
     _chestCtrl.text = fmt(m?.chestCm);
     _waistCtrl.text = fmt(m?.waistCm);
     _hipsCtrl.text = fmt(m?.hipsCm);
     _leftArmCtrl.text = fmt(m?.leftArmCm);
     _rightArmCtrl.text = fmt(m?.rightArmCm);
+    _forearmCtrl.text = fmt(m?.forearmCm);
     _leftThighCtrl.text = fmt(m?.leftThighCm);
     _rightThighCtrl.text = fmt(m?.rightThighCm);
+    _calfCtrl.text = fmt(m?.calfCm);
   }
 
   double? _parseCm(TextEditingController ctrl, String unitSystem) {
@@ -962,22 +1510,28 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
     if (_saving) return;
 
     final double? neckCm = _parseCm(_neckCtrl, unitSystem);
+    final double? shouldersCm = _parseCm(_shouldersCtrl, unitSystem);
     final double? chestCm = _parseCm(_chestCtrl, unitSystem);
     final double? waistCm = _parseCm(_waistCtrl, unitSystem);
     final double? hipsCm = _parseCm(_hipsCtrl, unitSystem);
     final double? leftArmCm = _parseCm(_leftArmCtrl, unitSystem);
     final double? rightArmCm = _parseCm(_rightArmCtrl, unitSystem);
+    final double? forearmCm = _parseCm(_forearmCtrl, unitSystem);
     final double? leftThighCm = _parseCm(_leftThighCtrl, unitSystem);
     final double? rightThighCm = _parseCm(_rightThighCtrl, unitSystem);
+    final double? calfCm = _parseCm(_calfCtrl, unitSystem);
 
     final bool anyProvided = neckCm != null ||
+        shouldersCm != null ||
         chestCm != null ||
         waistCm != null ||
         hipsCm != null ||
         leftArmCm != null ||
         rightArmCm != null ||
+        forearmCm != null ||
         leftThighCm != null ||
-        rightThighCm != null;
+        rightThighCm != null ||
+        calfCm != null;
 
     if (!anyProvided) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1004,13 +1558,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
           BodyMeasurementsCompanion(
             dateKey: Value<String>(_dateKey),
             neckCm: Value<double?>(neckCm),
+            shouldersCm: Value<double?>(shouldersCm),
             chestCm: Value<double?>(chestCm),
             waistCm: Value<double?>(waistCm),
             hipsCm: Value<double?>(hipsCm),
             leftArmCm: Value<double?>(leftArmCm),
             rightArmCm: Value<double?>(rightArmCm),
+            forearmCm: Value<double?>(forearmCm),
             leftThighCm: Value<double?>(leftThighCm),
             rightThighCm: Value<double?>(rightThighCm),
+            calfCm: Value<double?>(calfCm),
             navyBodyFatPct: Value<double?>(navyBf),
           ),
         );
@@ -1112,8 +1669,11 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
                     child: Text(
                       BodyMetricsScreen._formatDateLabel(_dateKey),
                       style: AppTypography.subtitle(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     'Change Date',
                     style: AppTypography.caption(mono.emphasis),
@@ -1169,6 +1729,7 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 10),
                 FaBadge(
                   icon: FontAwesomeIcons.rulerCombined,
                   inverted: previewBf != null,
@@ -1181,23 +1742,41 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
 
           const SizedBox(height: 16),
 
-          // 8-Site Numeric Inputs (2-column pairs)
+          // Upper Body (5 sites)
+          Text(
+            'UPPER BODY',
+            style: AppTypography.microLabel(mono.muted),
+          ),
+          const SizedBox(height: 8),
           _InputRowPair(
             leftLabel: 'Neck ($unit)',
             leftController: _neckCtrl,
-            rightLabel: 'Chest ($unit)',
-            rightController: _chestCtrl,
+            rightLabel: 'Shoulders ($unit)',
+            rightController: _shouldersCtrl,
           ),
           const SizedBox(height: 10),
           _InputRowPair(
-            leftLabel: 'Waist ($unit)',
-            leftController: _waistCtrl,
-            rightLabel: sex.toLowerCase() == 'female'
-                ? 'Hips ($unit) *'
-                : 'Hips ($unit)',
-            rightController: _hipsCtrl,
+            leftLabel: 'Chest ($unit)',
+            leftController: _chestCtrl,
+            rightLabel: 'Waist ($unit)',
+            rightController: _waistCtrl,
           ),
           const SizedBox(height: 10),
+          _DecimalField(
+            label: sex.toLowerCase() == 'female'
+                ? 'Hips ($unit) *'
+                : 'Hips ($unit)',
+            controller: _hipsCtrl,
+          ),
+
+          const SizedBox(height: 16),
+
+          // Arms (3 sites)
+          Text(
+            'ARMS',
+            style: AppTypography.microLabel(mono.muted),
+          ),
+          const SizedBox(height: 8),
           _InputRowPair(
             leftLabel: 'Left Arm ($unit)',
             leftController: _leftArmCtrl,
@@ -1205,11 +1784,29 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
             rightController: _rightArmCtrl,
           ),
           const SizedBox(height: 10),
+          _DecimalField(
+            label: 'Forearm ($unit)',
+            controller: _forearmCtrl,
+          ),
+
+          const SizedBox(height: 16),
+
+          // Legs (3 sites)
+          Text(
+            'LEGS',
+            style: AppTypography.microLabel(mono.muted),
+          ),
+          const SizedBox(height: 8),
           _InputRowPair(
             leftLabel: 'Left Thigh ($unit)',
             leftController: _leftThighCtrl,
             rightLabel: 'Right Thigh ($unit)',
             rightController: _rightThighCtrl,
+          ),
+          const SizedBox(height: 10),
+          _DecimalField(
+            label: 'Calf ($unit)',
+            controller: _calfCtrl,
           ),
 
           const SizedBox(height: 14),

@@ -58,7 +58,7 @@ class AppDatabase extends _$AppDatabase {
   static const String stapleFoodsAssetPath = 'assets/data/staple_foods_500.json';
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -66,7 +66,18 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          // Schema version 1 baseline; future migrations will increment here.
+          if (from < 2) {
+            await m.addColumn(userProfiles, userProfiles.studioColorMode);
+            await m.addColumn(userProfiles, userProfiles.dashboardLayoutJson);
+            await m.addColumn(userProfiles, userProfiles.pinnedNutrientsJson);
+            await m.addColumn(userProfiles, userProfiles.chartAveragingMode);
+            await m.addColumn(userProfiles, userProfiles.alwaysActiveSteps);
+            await m.addColumn(userProfiles, userProfiles.stepSensitivity);
+            await m.addColumn(userProfiles, userProfiles.strideLengthCm);
+            await m.addColumn(bodyMeasurements, bodyMeasurements.shouldersCm);
+            await m.addColumn(bodyMeasurements, bodyMeasurements.forearmCm);
+            await m.addColumn(bodyMeasurements, bodyMeasurements.calfCm);
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON');

@@ -47,18 +47,29 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
     super.dispose();
   }
 
-  Future<void> _activateSensor() async {
+  Future<void> _toggleOrStartSensor(PedometerService pedometer) async {
     if (_activatingSensor) return;
     HapticService.light();
     setState(() => _activatingSensor = true);
     try {
-      final bool started =
-          await ref.read(nutroActionsProvider).startPedometerBridge();
-      final String statusMsg =
-          ref.read(pedometerServiceProvider).statusMessage ??
-              (started
-                  ? 'Hardware step sensor connected.'
-                  : 'Hardware step sensor unavailable on this device.');
+      final NutroActions actions = ref.read(nutroActionsProvider);
+      String statusMsg;
+      if (pedometer.alwaysActiveRunning) {
+        await actions.setAlwaysActiveSteps(false);
+        statusMsg = 'Always-Active background step engine paused.';
+      } else if (pedometer.isListening) {
+        final bool ok = await actions.setAlwaysActiveSteps(true);
+        statusMsg = ok
+            ? 'Always-Active Fusion step engine enabled.'
+            : (ref.read(pedometerServiceProvider).statusMessage ??
+                'Always-Active service unavailable on this device.');
+      } else {
+        final bool started = await actions.startPedometerBridge();
+        statusMsg = ref.read(pedometerServiceProvider).statusMessage ??
+            (started
+                ? 'Always-Active step sensor connected.'
+                : 'Hardware step sensor unavailable on this device.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(statusMsg)),
@@ -68,6 +79,16 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
         setState(() => _activatingSensor = false);
       }
     }
+  }
+
+  Future<void> _cycleSensitivity(String current) async {
+    HapticService.selection();
+    final String next = switch (current.toLowerCase().trim()) {
+      'strict' => 'balanced',
+      'balanced' => 'high',
+      _ => 'strict',
+    };
+    await ref.read(nutroActionsProvider).setStepSensitivity(next);
   }
 
   Future<void> _addQuickSteps(int delta) async {
@@ -83,10 +104,18 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
     final int totalSteps = ref.watch(selectedDayTotalStepsProvider);
     final double trendWeightKg = ref.watch(latestTrendWeightKgProvider);
     final PedometerService pedometer = ref.watch(pedometerServiceProvider);
+    ref.watch(latestStepUpdateProvider);
 
     final String unitSystem = profile?.unitSystem ?? 'metric';
     final int stepGoal = math.max(1000, profile?.dailyStepGoal ?? 10000);
     final double heightCm = profile?.heightCm ?? 175.0;
+    final double? customStrideCm = profile?.strideLengthCm;
+    final String sensitivity = (profile?.stepSensitivity ?? 'balanced').toLowerCase();
+    final String sensitivityLabel = switch (sensitivity) {
+      'strict' => 'Strict',
+      'high' => 'High',
+      _ => 'Balanced',
+    };
     final double progress = (totalSteps / stepGoal).clamp(0.0, 1.0).toDouble();
     final int pct = ((totalSteps / stepGoal) * 100.0).round();
 
@@ -95,6 +124,7 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
         : MacroAllocator.estimateStepDistanceKm(
             steps: totalSteps,
             heightCm: heightCm,
+            customStrideCm: customStrideCm,
           );
     final int activeMinutes = stepLog != null && stepLog.activeMinutes > 0
         ? stepLog.activeMinutes
@@ -106,21 +136,29 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
             weightKg: trendWeightKg,
           );
 
-    final bool isLiveSensor = pedometer.isListening;
+    final bool alwaysActive = pedometer.alwaysActiveRunning;
+    final bool isLiveSensor = pedometer.isListening || alwaysActive;
+    final String statusPillText = alwaysActive
+        ? 'ALWAYS-ACTIVE · ${pedometer.sensorSource}'
+        : (pedometer.isListening
+            ? 'LIVE · ${pedometer.sensorSource}'
+            : 'ALWAYS-ACTIVE · ${pedometer.sensorSource}');
     final int sensorSteps = stepLog?.sensorSteps ?? 0;
     final int manualSteps = stepLog?.manualSteps ?? 0;
 
     return MonoCard(
       padding: const EdgeInsets.all(16),
+      accentColor: mono.accentSteps,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const FaBadge(
+              FaBadge(
                 icon: FontAwesomeIcons.personWalking,
                 size: 36,
                 iconSize: 15,
+                accentColor: mono.accentSteps,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -130,6 +168,8 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                     Text(
                       'Daily Activity',
                       style: AppTypography.title(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -143,53 +183,65 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                   ],
                 ),
               ),
-              GestureDetector(
-                onTap: _activateSensor,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isLiveSensor ? mono.emphasis : mono.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: isLiveSensor ? mono.emphasis : mono.border,
-                      width: mono.borderWidth,
+              const SizedBox(width: 8),
+              Flexible(
+                child: GestureDetector(
+                  onTap: () => _toggleOrStartSensor(pedometer),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (_activatingSensor)
-                        SizedBox(
-                          width: 10,
-                          height: 10,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.6,
-                            color: isLiveSensor ? mono.onEmphasis : mono.primary,
-                          ),
-                        )
-                      else
-                        FaIcon(
-                          isLiveSensor
-                              ? FontAwesomeIcons.satelliteDish
-                              : FontAwesomeIcons.shoePrints,
-                          size: 10,
-                          color:
-                              isLiveSensor ? mono.onEmphasis : mono.secondary,
-                        ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isLiveSensor ? 'Live Sensor' : 'Manual Mode',
-                        style: AppTypography.caption(
-                          isLiveSensor ? mono.onEmphasis : mono.primary,
-                        ).copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 10.5,
-                        ),
+                    decoration: BoxDecoration(
+                      color: isLiveSensor
+                          ? mono.accentSteps.withValues(alpha: 0.16)
+                          : mono.elevated,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isLiveSensor ? mono.accentSteps : mono.border,
+                        width: mono.borderWidth,
                       ),
-                    ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (_activatingSensor)
+                          SizedBox(
+                            width: 10,
+                            height: 10,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.6,
+                              color: isLiveSensor
+                                  ? mono.accentSteps
+                                  : mono.primary,
+                            ),
+                          )
+                        else
+                          FaIcon(
+                            isLiveSensor
+                                ? FontAwesomeIcons.satelliteDish
+                                : FontAwesomeIcons.shoePrints,
+                            size: 10,
+                            color: isLiveSensor
+                                ? mono.accentSteps
+                                : mono.secondary,
+                          ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            statusPillText,
+                            style: AppTypography.microLabel(
+                              isLiveSensor ? mono.primary : mono.secondary,
+                            ).copyWith(
+                              fontSize: 9,
+                              letterSpacing: 0.4,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -213,7 +265,7 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                     return CustomPaint(
                       painter: _StepRingPainter(
                         progress: animatedProgress,
-                        activeColor: mono.emphasis,
+                        activeColor: mono.accentSteps,
                         trackColor: mono.border,
                         isHighContrast: mono.isHighContrast,
                       ),
@@ -251,15 +303,50 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                     RollingNumber(
                       value: totalSteps.toDouble(),
                       decimals: 0,
-                      style: AppTypography.displayMetric(mono.emphasis)
-                          .copyWith(fontSize: 28),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'of $stepGoal steps',
-                      style: AppTypography.caption(mono.secondary).copyWith(
-                        fontFeatures: AppTypography.tabularFigures,
+                      style: AppTypography.monoNumber(
+                        mono.emphasis,
+                        size: 28,
+                        weight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            'of $stepGoal steps',
+                            style:
+                                AppTypography.caption(mono.secondary).copyWith(
+                              fontFeatures: AppTypography.tabularFigures,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () => _cycleSensitivity(sensitivity),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: mono.elevated,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: mono.border,
+                                width: mono.borderWidth,
+                              ),
+                            ),
+                            child: Text(
+                              sensitivityLabel,
+                              style: AppTypography.microLabel(mono.primary)
+                                  .copyWith(fontSize: 8.5, letterSpacing: 0.5),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Row(

@@ -279,6 +279,151 @@ final effectiveWaterGoalMlProvider = Provider<int>((ref) {
   );
 });
 
+/// Live hardware/native step update stream provider.
+final latestStepUpdateProvider = StreamProvider<StepUpdate>((ref) {
+  return ref.watch(pedometerServiceProvider).stepUpdates;
+});
+
+/// Canonical modular dashboard module identifiers supporting reordering & visibility.
+class DashboardLayoutConfig {
+  const DashboardLayoutConfig({
+    required this.order,
+    required this.hidden,
+  });
+
+  static const List<String> allModuleIds = <String>[
+    'primary_focus',
+    'insights',
+    'pinned_nutrients',
+    'macro_rings',
+    'expenditure',
+    'steps',
+    'hydration',
+    'habits',
+  ];
+
+  static const DashboardLayoutConfig defaults = DashboardLayoutConfig(
+    order: allModuleIds,
+    hidden: <String>{},
+  );
+
+  final List<String> order;
+  final Set<String> hidden;
+
+  List<String> get visibleOrder =>
+      order.where((String id) => !hidden.contains(id)).toList(growable: false);
+
+  bool isVisible(String moduleId) => !hidden.contains(moduleId);
+
+  factory DashboardLayoutConfig.fromJson(String? rawJson) {
+    if (rawJson == null || rawJson.trim().isEmpty) return defaults;
+    try {
+      final Object? decoded = jsonDecode(rawJson);
+      if (decoded is! Map<String, dynamic>) return defaults;
+      final List<String> parsedOrder = <String>[];
+      final Object? rawOrder = decoded['order'];
+      if (rawOrder is List<dynamic>) {
+        for (final dynamic item in rawOrder) {
+          final String id = item.toString();
+          if (allModuleIds.contains(id) && !parsedOrder.contains(id)) {
+            parsedOrder.add(id);
+          }
+        }
+      }
+      for (final String missing in allModuleIds) {
+        if (!parsedOrder.contains(missing)) {
+          parsedOrder.add(missing);
+        }
+      }
+
+      final Set<String> parsedHidden = <String>{};
+      final Object? rawHidden = decoded['hidden'];
+      if (rawHidden is List<dynamic>) {
+        for (final dynamic item in rawHidden) {
+          final String id = item.toString();
+          if (allModuleIds.contains(id)) {
+            parsedHidden.add(id);
+          }
+        }
+      }
+
+      return DashboardLayoutConfig(order: parsedOrder, hidden: parsedHidden);
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  String toJsonString() {
+    return jsonEncode(<String, dynamic>{
+      'order': order,
+      'hidden': hidden.toList(growable: false),
+    });
+  }
+
+  DashboardLayoutConfig copyWith({
+    List<String>? order,
+    Set<String>? hidden,
+  }) {
+    return DashboardLayoutConfig(
+      order: order ?? this.order,
+      hidden: hidden ?? this.hidden,
+    );
+  }
+}
+
+/// Active modular dashboard configuration parsed from [UserProfile].
+final dashboardLayoutProvider = Provider<DashboardLayoutConfig>((ref) {
+  final profile = ref.watch(userProfileStreamProvider).valueOrNull;
+  return DashboardLayoutConfig.fromJson(profile?.dashboardLayoutJson);
+});
+
+/// Default pinned nutrients displayed on the Dashboard Pinned Nutrients card.
+const List<String> defaultPinnedNutrients = <String>[
+  'proteinG',
+  'fiberG',
+  'sodiumMg',
+  'potassiumMg',
+  'magnesiumMg',
+  'vitDMcg',
+];
+
+/// Parses the user's pinned nutrient keys cleanly.
+List<String> parsePinnedNutrientsJson(String? rawJson) {
+  if (rawJson == null || rawJson.trim().isEmpty) {
+    return defaultPinnedNutrients;
+  }
+  try {
+    final Object? decoded = jsonDecode(rawJson);
+    if (decoded is! List<dynamic>) return defaultPinnedNutrients;
+    final List<String> keys = <String>[];
+    for (final dynamic item in decoded) {
+      final String k = item.toString().trim();
+      if (k.isNotEmpty && !keys.contains(k)) {
+        keys.add(k);
+      }
+    }
+    return keys.isEmpty ? defaultPinnedNutrients : keys;
+  } catch (_) {
+    return defaultPinnedNutrients;
+  }
+}
+
+/// Pinned nutrients reactive provider.
+final pinnedNutrientsProvider = Provider<List<String>>((ref) {
+  final profile = ref.watch(userProfileStreamProvider).valueOrNull;
+  return parsePinnedNutrientsJson(profile?.pinnedNutrientsJson);
+});
+
+/// Active Chart Averaging mode (`'D'`, `'W'`, or `'M'`).
+final chartAveragingModeProvider = Provider<String>((ref) {
+  final String mode =
+      (ref.watch(userProfileStreamProvider).valueOrNull?.chartAveragingMode ??
+              'D')
+          .toUpperCase();
+  if (mode == 'W' || mode == 'M') return mode;
+  return 'D';
+});
+
 /// Cross-feature action coordinator for logging, recalculation, reminders & sensors.
 class NutroActions {
   const NutroActions(this._ref);
@@ -364,6 +509,7 @@ class NutroActions {
           deltaSteps: deltaSteps,
           weightKg: latestWeight?.trendWeightKg ?? 75.0,
           heightCm: profile?.heightCm ?? 175.0,
+          customStrideCm: profile?.strideLengthCm,
         );
     await syncHydrationReminders();
   }
@@ -381,22 +527,111 @@ class NutroActions {
         );
   }
 
+  Future<void> _persistSensorStepUpdate(StepUpdate update) async {
+    final profile = await _ref.read(profileDaoProvider).getProfile();
+    final latestWeight =
+        await _ref.read(expenditureDaoProvider).getLatestWeightLog();
+    await _ref.read(wellnessDaoProvider).updateSensorSteps(
+          dateKey: update.dateKey,
+          sensorSteps: update.todaySensorSteps,
+          lastHardwareBootReading: update.rawBootReading,
+          weightKg: latestWeight?.trendWeightKg ?? 75.0,
+          heightCm: profile?.heightCm ?? 175.0,
+          customStrideCm: profile?.strideLengthCm,
+        );
+  }
+
   Future<bool> startPedometerBridge() async {
     final pedometer = _ref.read(pedometerServiceProvider);
-    return pedometer.startListening(
-      onStepUpdate: (update) async {
-        final profile = await _ref.read(profileDaoProvider).getProfile();
-        final latestWeight =
-            await _ref.read(expenditureDaoProvider).getLatestWeightLog();
-        await _ref.read(wellnessDaoProvider).updateSensorSteps(
-              dateKey: update.dateKey,
-              sensorSteps: update.todaySensorSteps,
-              lastHardwareBootReading: update.rawBootReading,
-              weightKg: latestWeight?.trendWeightKg ?? 75.0,
-              heightCm: profile?.heightCm ?? 175.0,
-            );
-      },
+    final profile = await _ref.read(profileDaoProvider).getProfile();
+    final bool alwaysActive = profile?.alwaysActiveSteps ?? true;
+    final String sensitivity = profile?.stepSensitivity ?? 'balanced';
+
+    await pedometer.setSensitivity(sensitivity);
+    if (alwaysActive) {
+      await pedometer.setAlwaysActiveEnabled(true, sensitivity: sensitivity);
+    }
+
+    final bool listening = await pedometer.startListening(
+      onStepUpdate: _persistSensorStepUpdate,
     );
+
+    final StepUpdate? synced = await pedometer.syncNativeTodaySteps();
+    if (synced != null) {
+      await _persistSensorStepUpdate(synced);
+    }
+    return listening;
+  }
+
+  Future<void> syncBackgroundSteps() async {
+    final pedometer = _ref.read(pedometerServiceProvider);
+    final StepUpdate? update = await pedometer.syncNativeTodaySteps();
+    if (update != null) {
+      await _persistSensorStepUpdate(update);
+    }
+  }
+
+  Future<bool> setAlwaysActiveSteps(bool enabled) async {
+    final profile = await _ref.read(profileDaoProvider).getProfile();
+    final String sensitivity = profile?.stepSensitivity ?? 'balanced';
+    await _ref
+        .read(profileDaoProvider)
+        .updateStepSettings(alwaysActiveSteps: enabled);
+    final bool ok = await _ref
+        .read(pedometerServiceProvider)
+        .setAlwaysActiveEnabled(enabled, sensitivity: sensitivity);
+    if (enabled && ok) {
+      await syncBackgroundSteps();
+    }
+    return ok;
+  }
+
+  Future<void> setStepSensitivity(String sensitivity) async {
+    await _ref
+        .read(profileDaoProvider)
+        .updateStepSettings(stepSensitivity: sensitivity);
+    await _ref.read(pedometerServiceProvider).setSensitivity(sensitivity);
+  }
+
+  Future<void> saveDashboardLayout(DashboardLayoutConfig config) async {
+    await _ref
+        .read(profileDaoProvider)
+        .updateDashboardLayoutJson(config.toJsonString());
+  }
+
+  Future<void> toggleDashboardModule(String moduleId, bool visible) async {
+    final current = _ref.read(dashboardLayoutProvider);
+    final nextHidden = Set<String>.of(current.hidden);
+    if (visible) {
+      nextHidden.remove(moduleId);
+    } else {
+      nextHidden.add(moduleId);
+    }
+    await saveDashboardLayout(current.copyWith(hidden: nextHidden));
+  }
+
+  Future<void> moveDashboardModule(String moduleId, int delta) async {
+    final current = _ref.read(dashboardLayoutProvider);
+    final nextOrder = List<String>.of(current.order);
+    final int idx = nextOrder.indexOf(moduleId);
+    if (idx < 0) return;
+    final int targetIdx = (idx + delta).clamp(0, nextOrder.length - 1);
+    if (targetIdx == idx) return;
+    final String moved = nextOrder.removeAt(idx);
+    nextOrder.insert(targetIdx, moved);
+    await saveDashboardLayout(current.copyWith(order: nextOrder));
+  }
+
+  Future<void> setPinnedNutrients(List<String> keys) async {
+    final List<String> sanitized =
+        keys.where((String e) => e.trim().isNotEmpty).toList(growable: false);
+    await _ref
+        .read(profileDaoProvider)
+        .updatePinnedNutrientsJson(jsonEncode(sanitized));
+  }
+
+  Future<void> setChartAveragingMode(String mode) async {
+    await _ref.read(profileDaoProvider).updateChartAveragingMode(mode);
   }
 }
 

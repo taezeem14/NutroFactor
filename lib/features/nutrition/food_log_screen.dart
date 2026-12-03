@@ -157,6 +157,47 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
       builder: (BuildContext sheetCtx) => _EditLoggedEntryBody(
         log: log,
         onDeleted: () => _deleteSingleWithUndo(log),
+        onCopyToNow: () => _copyLogToNow(log),
+      ),
+    );
+  }
+
+  Future<void> _copyLogToNow(FoodLog log) async {
+    HapticService.medium();
+    final DateTime now = DateTime.now();
+    final String todayKey = AppDatabase.formatDateKey(now);
+    final int currentHour = now.hour.clamp(0, 23);
+
+    await ref.read(nutritionDaoProvider).insertFoodLog(
+          FoodLogsCompanion.insert(
+            dateKey: todayKey,
+            hourSlot: currentHour,
+            mealLabel: Value<String>(log.mealLabel),
+            foodItemId: Value<int?>(log.foodItemId),
+            foodNameSnapshot: log.foodNameSnapshot,
+            quantityG: log.quantityG,
+            calories: log.calories,
+            proteinG: log.proteinG,
+            carbsG: log.carbsG,
+            fatG: log.fatG,
+            fiberG: Value<double>(log.fiberG),
+            microsJson: Value<String>(log.microsJson),
+            loggedAt: Value<DateTime>(now),
+          ),
+        );
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+
+    if (!mounted) return;
+    setState(() {
+      _collapsedHours.remove(currentHour);
+    });
+    final String hourStr = '${currentHour.toString().padLeft(2, '0')}:00';
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Copied "${log.foodNameSnapshot}" to Today at $hourStr.',
+        ),
       ),
     );
   }
@@ -588,11 +629,15 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
                     child: Row(
                       children: <Widget>[
-                        Text(
-                          '24-HOUR TIMELINE',
-                          style: AppTypography.microLabel(mono.secondary),
+                        Expanded(
+                          child: Text(
+                            '24-HOUR TIMELINE',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.microLabel(mono.secondary),
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         _TimelineToggleChip(
                           label: '00–05',
                           active: _showEarlyMorning,
@@ -685,6 +730,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                 _selectedLogIds.add(log.id);
                               });
                             },
+                            onCopyToNow: _copyLogToNow,
                             onSwipeDelete: _deleteSingleWithUndo,
                           ),
                         );
@@ -814,15 +860,23 @@ class _DateNavigatorHeader extends StatelessWidget {
                     color: mono.secondary,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: AppTypography.title(mono.emphasis)
-                        .copyWith(fontSize: 14),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title(mono.emphasis)
+                          .copyWith(fontSize: 14),
+                    ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '· $subtitle',
-                    style: AppTypography.caption(mono.secondary),
+                  Flexible(
+                    child: Text(
+                      '· $subtitle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.secondary),
+                    ),
                   ),
                 ],
               ),
@@ -872,11 +926,14 @@ class _MultiSelectBanner extends StatelessWidget {
             color: mono.onEmphasis,
           ),
           const SizedBox(width: 8),
-          Text(
-            '$count Selected',
-            style: AppTypography.title(mono.onEmphasis).copyWith(fontSize: 14),
+          Expanded(
+            child: Text(
+              '$count Selected',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.title(mono.onEmphasis).copyWith(fontSize: 14),
+            ),
           ),
-          const Spacer(),
           GestureDetector(
             onTap: onSelectAll,
             child: Padding(
@@ -906,6 +963,24 @@ class _MultiSelectBanner extends StatelessWidget {
   }
 }
 
+({int pPct, int fPct, int cPct, bool hasMacros}) _computeMacroPercentages(
+  double proteinG,
+  double fatG,
+  double carbsG,
+) {
+  final double pKcal = proteinG > 0 ? proteinG * 4.0 : 0.0;
+  final double fKcal = fatG > 0 ? fatG * 9.0 : 0.0;
+  final double cKcal = carbsG > 0 ? carbsG * 4.0 : 0.0;
+  final double total = pKcal + fKcal + cKcal;
+  if (total <= 0.0) {
+    return (pPct: 0, fPct: 0, cPct: 0, hasMacros: false);
+  }
+  final int pPct = ((pKcal / total) * 100.0).round().clamp(0, 100);
+  final int fPct = ((fKcal / total) * 100.0).round().clamp(0, 100 - pPct);
+  final int cPct = (100 - pPct - fPct).clamp(0, 100);
+  return (pPct: pPct, fPct: fPct, cPct: cPct, hasMacros: true);
+}
+
 class _MacroSummaryStrip extends StatelessWidget {
   const _MacroSummaryStrip({
     required this.totals,
@@ -923,8 +998,11 @@ class _MacroSummaryStrip extends StatelessWidget {
     final double kcalRatio =
         targets.calories > 0 ? totals.calories / targets.calories : 0.0;
     final int remainingKcal = (targets.calories - totals.calories).round();
+    final ({int pPct, int fPct, int cPct, bool hasMacros}) split =
+        _computeMacroPercentages(totals.proteinG, totals.fatG, totals.carbsG);
 
     return MonoCard(
+      accentColor: mono.accentExpenditure,
       padding: const EdgeInsets.all(14),
       onTap: onTapMicros,
       child: Column(
@@ -932,56 +1010,179 @@ class _MacroSummaryStrip extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: <Widget>[
-                  RollingNumber(
-                    value: totals.calories,
-                    decimals: 0,
-                    style: AppTypography.monoNumber(
-                      mono.emphasis,
-                      size: 24,
-                      weight: FontWeight.w700,
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: <Widget>[
+                    RollingNumber(
+                      value: totals.calories,
+                      decimals: 0,
+                      style: AppTypography.monoNumber(
+                        mono.emphasis,
+                        size: 24,
+                        weight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '/ ${targets.calories} kcal',
-                    style: AppTypography.monoNumber(
-                      mono.secondary,
-                      size: 13,
-                      weight: FontWeight.w500,
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '/ ${targets.calories} kcal',
+                          style: AppTypography.monoNumber(
+                            mono.secondary,
+                            size: 13,
+                            weight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: mono.elevated,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                    color: mono.border,
-                    width: mono.borderWidth,
-                  ),
+                  ],
                 ),
-                child: Text(
-                  remainingKcal >= 0
-                      ? '$remainingKcal left'
-                      : '+${remainingKcal.abs()} over',
-                  style: AppTypography.monoNumber(
-                    remainingKcal >= 0 ? mono.primary : mono.emphasis,
-                    size: 11,
-                    weight: FontWeight.w600,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: mono.elevated,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: (remainingKcal < 0 && mono.studioColors)
+                          ? mono.accentExpenditure.withValues(alpha: 0.45)
+                          : mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: mono.accentExpenditure,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          remainingKcal >= 0
+                              ? '$remainingKcal left'
+                              : '+${remainingKcal.abs()} over',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.monoNumber(
+                            remainingKcal >= 0 ? mono.primary : mono.emphasis,
+                            size: 11,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _ThinMonoBar(ratio: kcalRatio, height: 5),
+          _ThinMonoBar(
+            ratio: kcalRatio,
+            height: 5,
+            fillColor: mono.accentExpenditure,
+          ),
+          const SizedBox(height: 11),
+          // Studio "Closer Look at Your Macros" % P · % F · % C distribution pill bar
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'CLOSER LOOK · MACRO SPLIT',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.microLabel(mono.muted).copyWith(
+                    fontSize: 9,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mono.elevated,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _MacroDot(color: mono.accentProtein),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${split.pPct}% P',
+                          style: AppTypography.monoNumber(
+                            mono.primary,
+                            size: 10.5,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          ' · ',
+                          style: AppTypography.caption(mono.muted),
+                        ),
+                        _MacroDot(color: mono.accentFat),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${split.fPct}% F',
+                          style: AppTypography.monoNumber(
+                            mono.primary,
+                            size: 10.5,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          ' · ',
+                          style: AppTypography.caption(mono.muted),
+                        ),
+                        _MacroDot(color: mono.accentCarbs),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${split.cPct}% C',
+                          style: AppTypography.monoNumber(
+                            mono.primary,
+                            size: 10.5,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _MacroSplitBar(
+            pPct: split.pPct,
+            fPct: split.fPct,
+            cPct: split.cPct,
+            hasMacros: split.hasMacros,
+          ),
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
@@ -990,6 +1191,7 @@ class _MacroSummaryStrip extends StatelessWidget {
                   label: 'PROTEIN',
                   consumed: totals.proteinG,
                   target: targets.proteinG,
+                  accentColor: mono.accentProtein,
                 ),
               ),
               const SizedBox(width: 10),
@@ -998,6 +1200,7 @@ class _MacroSummaryStrip extends StatelessWidget {
                   label: 'CARBS',
                   consumed: totals.carbsG,
                   target: targets.carbsG,
+                  accentColor: mono.accentCarbs,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1006,6 +1209,7 @@ class _MacroSummaryStrip extends StatelessWidget {
                   label: 'FAT',
                   consumed: totals.fatG,
                   target: targets.fatG,
+                  accentColor: mono.accentFat,
                 ),
               ),
             ],
@@ -1016,16 +1220,90 @@ class _MacroSummaryStrip extends StatelessWidget {
   }
 }
 
+class _MacroDot extends StatelessWidget {
+  const _MacroDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+      ),
+    );
+  }
+}
+
+class _MacroSplitBar extends StatelessWidget {
+  const _MacroSplitBar({
+    required this.pPct,
+    required this.fPct,
+    required this.cPct,
+    required this.hasMacros,
+  });
+
+  final int pPct;
+  final int fPct;
+  final int cPct;
+  final bool hasMacros;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    if (!hasMacros) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          height: 4,
+          child: ColoredBox(color: mono.border),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 4.5,
+        child: Row(
+          children: <Widget>[
+            if (pPct > 0)
+              Expanded(
+                flex: pPct,
+                child: ColoredBox(color: mono.accentProtein),
+              ),
+            if (fPct > 0)
+              Expanded(
+                flex: fPct,
+                child: ColoredBox(color: mono.accentFat),
+              ),
+            if (cPct > 0)
+              Expanded(
+                flex: cPct,
+                child: ColoredBox(color: mono.accentCarbs),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MacroMiniColumn extends StatelessWidget {
   const _MacroMiniColumn({
     required this.label,
     required this.consumed,
     required this.target,
+    required this.accentColor,
   });
 
   final String label;
   final double consumed;
   final int target;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1037,10 +1315,17 @@ class _MacroMiniColumn extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(
-              label,
-              style: AppTypography.microLabel(mono.secondary)
-                  .copyWith(fontSize: 9),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _MacroDot(color: accentColor),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: AppTypography.microLabel(mono.secondary)
+                      .copyWith(fontSize: 9),
+                ),
+              ],
             ),
             const SizedBox(width: 4),
             Flexible(
@@ -1060,17 +1345,26 @@ class _MacroMiniColumn extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        _ThinMonoBar(ratio: ratio, height: 3.5),
+        _ThinMonoBar(
+          ratio: ratio,
+          height: 3.5,
+          fillColor: accentColor,
+        ),
       ],
     );
   }
 }
 
 class _ThinMonoBar extends StatelessWidget {
-  const _ThinMonoBar({required this.ratio, required this.height});
+  const _ThinMonoBar({
+    required this.ratio,
+    required this.height,
+    this.fillColor,
+  });
 
   final double ratio;
   final double height;
+  final Color? fillColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1089,7 +1383,7 @@ class _ThinMonoBar extends StatelessWidget {
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeOutCubic,
                 widthFactor: ratio.clamp(0.0, 1.0),
-                child: ColoredBox(color: mono.emphasis),
+                child: ColoredBox(color: fillColor ?? mono.emphasis),
               ),
             ),
           ],
@@ -1118,12 +1412,14 @@ class _QuickActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
     return Row(
       children: <Widget>[
         Expanded(
           child: _QuickActionTile(
             icon: FontAwesomeIcons.magnifyingGlass,
             label: 'Search',
+            iconColor: mono.emphasis,
             onTap: onSearch,
           ),
         ),
@@ -1132,6 +1428,7 @@ class _QuickActionRow extends StatelessWidget {
           child: _QuickActionTile(
             icon: FontAwesomeIcons.barcode,
             label: 'Scan',
+            iconColor: mono.accentProtein,
             onTap: onBarcode,
           ),
         ),
@@ -1140,6 +1437,7 @@ class _QuickActionRow extends StatelessWidget {
           child: _QuickActionTile(
             icon: FontAwesomeIcons.wandMagicSparkles,
             label: 'AI Parse',
+            iconColor: mono.accentWeightTrend,
             onTap: onAiParse,
           ),
         ),
@@ -1148,6 +1446,7 @@ class _QuickActionRow extends StatelessWidget {
           child: _QuickActionTile(
             icon: FontAwesomeIcons.calculator,
             label: 'Quick',
+            iconColor: mono.accentExpenditure,
             onTap: onQuickAdd,
           ),
         ),
@@ -1156,6 +1455,7 @@ class _QuickActionRow extends StatelessWidget {
           child: _QuickActionTile(
             icon: FontAwesomeIcons.kitchenSet,
             label: 'Recipe',
+            iconColor: mono.accentCarbs,
             onTap: onRecipe,
           ),
         ),
@@ -1164,6 +1464,7 @@ class _QuickActionRow extends StatelessWidget {
           child: _QuickActionTile(
             icon: FontAwesomeIcons.capsules,
             label: 'Micros',
+            iconColor: mono.accentHydration,
             onTap: onMicros,
           ),
         ),
@@ -1177,11 +1478,13 @@ class _QuickActionTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.iconColor,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1204,7 +1507,11 @@ class _QuickActionTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              FaIcon(icon, size: 14, color: mono.emphasis),
+              FaIcon(
+                icon,
+                size: 14,
+                color: mono.studioColors ? (iconColor ?? mono.emphasis) : mono.emphasis,
+              ),
               const SizedBox(height: 5),
               Text(
                 label,
@@ -1269,6 +1576,7 @@ class _HourTimelineBlock extends StatelessWidget {
     required this.onAddToHour,
     required this.onTapLog,
     required this.onLongPressLog,
+    required this.onCopyToNow,
     required this.onSwipeDelete,
   });
 
@@ -1281,6 +1589,7 @@ class _HourTimelineBlock extends StatelessWidget {
   final VoidCallback onAddToHour;
   final ValueChanged<FoodLog> onTapLog;
   final ValueChanged<FoodLog> onLongPressLog;
+  final ValueChanged<FoodLog> onCopyToNow;
   final ValueChanged<FoodLog> onSwipeDelete;
 
   @override
@@ -1291,7 +1600,37 @@ class _HourTimelineBlock extends StatelessWidget {
       0.0,
       (double sum, FoodLog l) => sum + l.calories,
     );
+    final double hourProtein = logs.fold<double>(
+      0.0,
+      (double sum, FoodLog l) => sum + l.proteinG,
+    );
+    final double hourFat = logs.fold<double>(
+      0.0,
+      (double sum, FoodLog l) => sum + l.fatG,
+    );
+    final double hourCarbs = logs.fold<double>(
+      0.0,
+      (double sum, FoodLog l) => sum + l.carbsG,
+    );
+    final ({int pPct, int fPct, int cPct, bool hasMacros}) hourSplit =
+        _computeMacroPercentages(hourProtein, hourFat, hourCarbs);
     final String hourStr = '${hour.toString().padLeft(2, '0')}:00';
+
+    final Color hourBadgeBg = hasLogs
+        ? (mono.studioColors
+            ? mono.accentExpenditure.withValues(alpha: 0.14)
+            : mono.emphasis)
+        : mono.card;
+    final Color hourBadgeBorder = hasLogs
+        ? (mono.studioColors
+            ? mono.accentExpenditure.withValues(alpha: 0.45)
+            : mono.emphasis)
+        : mono.border;
+    final Color hourBadgeText = hasLogs
+        ? (mono.studioColors
+            ? (mono.isDark ? mono.accentExpenditure : mono.emphasis)
+            : mono.onEmphasis)
+        : mono.muted;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1322,17 +1661,17 @@ class _HourTimelineBlock extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: hasLogs ? mono.emphasis : mono.card,
+                      color: hourBadgeBg,
                       borderRadius: BorderRadius.circular(7),
                       border: Border.all(
-                        color: hasLogs ? mono.emphasis : mono.border,
+                        color: hourBadgeBorder,
                         width: mono.borderWidth,
                       ),
                     ),
                     child: Text(
                       hourStr,
                       style: AppTypography.monoNumber(
-                        hasLogs ? mono.onEmphasis : mono.muted,
+                        hourBadgeText,
                         size: 11.5,
                         weight: FontWeight.w700,
                       ),
@@ -1341,25 +1680,88 @@ class _HourTimelineBlock extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: hasLogs
-                        ? Row(
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(
-                                '${hourKcal.round()} kcal',
-                                style: AppTypography.monoNumber(
-                                  mono.emphasis,
-                                  size: 14,
-                                  weight: FontWeight.w700,
+                              Row(
+                                children: <Widget>[
+                                  Flexible(
+                                    child: Text(
+                                      '${hourKcal.round()} kcal',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.monoNumber(
+                                        mono.emphasis,
+                                        size: 14,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      '${logs.length} ${logs.length == 1 ? 'item' : 'items'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.monoNumber(
+                                        mono.secondary,
+                                        size: 11,
+                                        weight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (hourSplit.hasMacros) ...<Widget>[
+                                const SizedBox(height: 3),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      _MacroDot(color: mono.accentProtein),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${hourSplit.pPct}%P',
+                                        style: AppTypography.monoNumber(
+                                          mono.secondary,
+                                          size: 10,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      _MacroDot(color: mono.accentFat),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${hourSplit.fPct}%F',
+                                        style: AppTypography.monoNumber(
+                                          mono.secondary,
+                                          size: 10,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      _MacroDot(color: mono.accentCarbs),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${hourSplit.cPct}%C',
+                                        style: AppTypography.monoNumber(
+                                          mono.secondary,
+                                          size: 10,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${logs.length} ${logs.length == 1 ? 'item' : 'items'}',
-                                style: AppTypography.caption(mono.secondary),
-                              ),
+                              ],
                             ],
                           )
                         : Text(
                             _hourWindowLabel(hour),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption(mono.muted),
                           ),
                   ),
@@ -1407,6 +1809,12 @@ class _HourTimelineBlock extends StatelessWidget {
               final FoodLog log = logs[i];
               final bool isSelected = selectedLogIds.contains(log.id);
               final bool isLast = i == logs.length - 1;
+              final ({int pPct, int fPct, int cPct, bool hasMacros}) itemSplit =
+                  _computeMacroPercentages(
+                log.proteinG,
+                log.fatG,
+                log.carbsG,
+              );
 
               final Widget tile = InkWell(
                 onTap: () => onTapLog(log),
@@ -1455,13 +1863,94 @@ class _HourTimelineBlock extends StatelessWidget {
                               style: AppTypography.title(mono.primary)
                                   .copyWith(fontSize: 13.5),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${log.quantityG.round()}g · ${log.mealLabel} · P${log.proteinG.round()} C${log.carbsG.round()} F${log.fatG.round()}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption(mono.secondary),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    '${log.quantityG.round()}g · ${log.mealLabel}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.monoNumber(
+                                      mono.secondary,
+                                      size: 11,
+                                      weight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        _MacroDot(color: mono.accentProtein),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'P${log.proteinG.round()}',
+                                          style: AppTypography.monoNumber(
+                                            mono.primary,
+                                            size: 10.5,
+                                            weight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _MacroDot(color: mono.accentCarbs),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'C${log.carbsG.round()}',
+                                          style: AppTypography.monoNumber(
+                                            mono.primary,
+                                            size: 10.5,
+                                            weight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _MacroDot(color: mono.accentFat),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'F${log.fatG.round()}',
+                                          style: AppTypography.monoNumber(
+                                            mono.primary,
+                                            size: 10.5,
+                                            weight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
+                            if (itemSplit.hasMacros) ...<Widget>[
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: mono.elevated,
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: mono.border,
+                                    width: mono.borderWidth,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${itemSplit.pPct}% P · ${itemSplit.fPct}% F · ${itemSplit.cPct}% C',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.monoNumber(
+                                    mono.secondary,
+                                    size: 9.5,
+                                    weight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1484,6 +1973,34 @@ class _HourTimelineBlock extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (!isMultiSelect) ...<Widget>[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Copy to Now',
+                          child: InkWell(
+                            onTap: () => onCopyToNow(log),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: mono.elevated,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: mono.border,
+                                  width: mono.borderWidth,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: FaIcon(
+                                FontAwesomeIcons.clone,
+                                size: 11,
+                                color: mono.secondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1654,10 +2171,12 @@ class _EditLoggedEntryBody extends ConsumerStatefulWidget {
   const _EditLoggedEntryBody({
     required this.log,
     required this.onDeleted,
+    required this.onCopyToNow,
   });
 
   final FoodLog log;
   final VoidCallback onDeleted;
+  final VoidCallback onCopyToNow;
 
   @override
   ConsumerState<_EditLoggedEntryBody> createState() =>
@@ -1760,37 +2279,84 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           MonoCard(
+            accentColor: mono.accentExpenditure,
             backgroundColor: mono.card,
             child: Row(
               children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'SCALED ENERGY',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.microLabel(mono.secondary),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: <Widget>[
+                          RollingNumber(
+                            value: kcal,
+                            decimals: 0,
+                            style: AppTypography.displayMetric(mono.emphasis),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'kcal',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(mono.secondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
-                    Text(
-                      'SCALED ENERGY',
-                      style: AppTypography.microLabel(mono.secondary),
-                    ),
-                    const SizedBox(height: 4),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
+                      mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        RollingNumber(
-                          value: kcal,
-                          decimals: 0,
-                          style: AppTypography.displayMetric(mono.emphasis),
-                        ),
+                        _MacroDot(color: mono.accentProtein),
                         const SizedBox(width: 5),
-                        Text('kcal', style: AppTypography.caption(mono.secondary)),
+                        Text(
+                          'P ${protein.toStringAsFixed(1)}g',
+                          style: AppTypography.monoNumber(mono.primary, size: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _MacroDot(color: mono.accentCarbs),
+                        const SizedBox(width: 5),
+                        Text(
+                          'C ${carbs.toStringAsFixed(1)}g',
+                          style: AppTypography.monoNumber(mono.primary, size: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _MacroDot(color: mono.accentFat),
+                        const SizedBox(width: 5),
+                        Text(
+                          'F ${fat.toStringAsFixed(1)}g',
+                          style: AppTypography.monoNumber(mono.primary, size: 12),
+                        ),
                       ],
                     ),
                   ],
-                ),
-                const Spacer(),
-                Text(
-                  'P ${protein.toStringAsFixed(1)}g\nC ${carbs.toStringAsFixed(1)}g\nF ${fat.toStringAsFixed(1)}g',
-                  textAlign: TextAlign.right,
-                  style: AppTypography.monoNumber(mono.primary, size: 12),
                 ),
               ],
             ),
@@ -1926,7 +2492,20 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
                 ),
                 label: const Text('Delete'),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onCopyToNow();
+                },
+                icon: FaIcon(
+                  FontAwesomeIcons.clone,
+                  size: 12,
+                  color: mono.primary,
+                ),
+                label: const Text('Now'),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: _saving ? null : _saveChanges,
@@ -1935,7 +2514,10 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
                     size: 13,
                     color: mono.onEmphasis,
                   ),
-                  label: Text(_saving ? 'Saving...' : 'Update Entry'),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_saving ? 'Saving...' : 'Update Entry'),
+                  ),
                 ),
               ),
             ],

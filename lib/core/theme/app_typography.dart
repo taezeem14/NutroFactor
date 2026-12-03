@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Typography scale for NutroFactor.
+/// Typography scale for NutroFactor using bundled offline fonts
+/// (`PlusJakartaSans` for clean geometric UI hierarchy and `JetBrainsMono` for
+/// high-precision tabular telemetry numbers).
 ///
 /// All numeric styles enforce tabular figures (`FontFeature.tabularFigures()`)
 /// so live macro counters, TDEE values, and rolling step telemetry never jitter
 /// horizontally during animations.
 abstract final class AppTypography {
+  static const String sansFamily = 'PlusJakartaSans';
+  static const String monoFamily = 'JetBrainsMono';
+
   static const List<FontFeature> tabularFigures = [
     FontFeature.tabularFigures(),
   ];
 
   static TextStyle displayHero(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 42,
         fontWeight: FontWeight.w700,
         letterSpacing: -1.5,
@@ -22,6 +28,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle displayMetric(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 28,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.8,
@@ -31,6 +38,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle headline(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.4,
@@ -39,6 +47,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle title(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 16,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
@@ -47,6 +56,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle subtitle(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 13,
         fontWeight: FontWeight.w500,
         height: 1.35,
@@ -54,6 +64,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle body(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 1.4,
@@ -61,6 +72,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle bodyMuted(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.4,
@@ -68,6 +80,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle caption(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 11,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.4,
@@ -76,6 +89,7 @@ abstract final class AppTypography {
       );
 
   static TextStyle microLabel(Color color) => TextStyle(
+        fontFamily: sansFamily,
         fontSize: 10,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.1,
@@ -89,6 +103,7 @@ abstract final class AppTypography {
     FontWeight weight = FontWeight.w600,
   }) =>
       TextStyle(
+        fontFamily: monoFamily,
         fontSize: size,
         fontWeight: weight,
         letterSpacing: -0.3,
@@ -102,10 +117,9 @@ abstract final class AppTypography {
     return TextTheme(
       displayLarge: displayHero(palette.emphasis),
       displayMedium: displayMetric(palette.emphasis),
-      displaySmall: monoNumber(
-        palette.emphasis,
-        size: 24,
-        weight: FontWeight.w700,
+      displaySmall: displayMetric(palette.emphasis).copyWith(
+        fontSize: 24,
+        letterSpacing: -0.6,
       ),
       headlineLarge: headline(palette.primary),
       headlineMedium: headline(palette.primary),
@@ -119,6 +133,6 @@ abstract final class AppTypography {
       labelLarge: subtitle(palette.primary),
       labelMedium: caption(palette.secondary),
       labelSmall: microLabel(palette.secondary),
-    );
+    ).apply(fontFamily: sansFamily);
   }
 }

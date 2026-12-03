@@ -76,17 +76,10 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
       fat: _ratioFor(consumed.fatG, targets.fatG),
     );
 
-    final Color calorieColor =
-        mono.isDark ? AppColors.pureWhite : mono.emphasis;
-    final Color proteinColor = mono.isDark
-        ? (mono.isHighContrast ? AppColors.pureWhite : const Color(0xFFE4E4E7))
-        : (mono.isHighContrast ? AppColors.voidBlack : const Color(0xFF27272A));
-    final Color carbsColor = mono.isDark
-        ? (mono.isHighContrast ? AppColors.platinum : AppColors.silver)
-        : (mono.isHighContrast ? AppColors.hairline : AppColors.graphite);
-    final Color fatColor = mono.isDark
-        ? (mono.isHighContrast ? AppColors.silver : AppColors.graphite)
-        : (mono.isHighContrast ? AppColors.graphite : AppColors.silver);
+    final Color calorieColor = mono.emphasis;
+    final Color proteinColor = mono.accentProtein;
+    final Color carbsColor = mono.accentCarbs;
+    final Color fatColor = mono.accentFat;
 
     final bool hasShift = (widget.dayMultiplier - 1.0).abs() >= 0.015;
 
@@ -97,35 +90,47 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text(
-                'ENERGY & MACROS',
-                style: AppTypography.microLabel(mono.secondary),
-              ),
-              if (hasShift) ...<Widget>[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: mono.elevated,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: mono.border,
-                      width: mono.borderWidth,
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        'ENERGY & MACROS',
+                        style: AppTypography.microLabel(mono.secondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    '${widget.dayMultiplier.toStringAsFixed(2)}x DAY',
-                    style: AppTypography.microLabel(mono.primary).copyWith(
-                      fontSize: 9,
-                      letterSpacing: 0.7,
-                    ),
-                  ),
+                    if (hasShift) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: mono.elevated,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: mono.border,
+                            width: mono.borderWidth,
+                          ),
+                        ),
+                        child: Text(
+                          '${widget.dayMultiplier.toStringAsFixed(2)}x DAY',
+                          style: AppTypography.microLabel(mono.primary)
+                              .copyWith(
+                            fontSize: 9,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              const Spacer(),
+              ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: _toggleMode,
                 behavior: HitTestBehavior.opaque,
@@ -227,8 +232,11 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                               decimals: 0,
                               prefix:
                                   _showRemaining && isOverCalories ? '+' : '',
-                              style: AppTypography.displayHero(mono.emphasis)
-                                  .copyWith(fontSize: 34, height: 1.05),
+                              style: AppTypography.monoNumber(
+                                mono.emphasis,
+                                size: 32,
+                                weight: FontWeight.w700,
+                              ).copyWith(height: 1.05),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 3),
@@ -348,11 +356,15 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                   color: mono.secondary,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  '${consumed.itemCount} ${consumed.itemCount == 1 ? 'item' : 'items'}',
-                  style: AppTypography.caption(mono.secondary),
+                Expanded(
+                  child: Text(
+                    '${consumed.itemCount} ${consumed.itemCount == 1 ? 'item' : 'items'}',
+                    style: AppTypography.caption(mono.secondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 if (widget.onTapMicros != null)
                   GestureDetector(
                     onTap: () {

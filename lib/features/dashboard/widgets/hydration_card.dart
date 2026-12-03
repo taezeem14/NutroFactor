@@ -57,6 +57,19 @@ class _HydrationWaveGaugeState extends State<HydrationWaveGauge>
     final double clampedProgress = widget.progress.clamp(0.0, 1.0).toDouble();
     final int pct = (widget.progress * 100.0).clamp(0.0, 999.0).round();
 
+    final Color frontWaveColor = mono.studioColors
+        ? mono.accentHydration.withValues(alpha: mono.isDark ? 0.88 : 0.84)
+        : (mono.isDark
+            ? AppColors.alabaster.withValues(alpha: 0.90)
+            : AppColors.lightPrimary.withValues(alpha: 0.88));
+    final Color backWaveColor = mono.studioColors
+        ? mono.accentHydration.withValues(alpha: 0.34)
+        : (mono.isDark
+            ? AppColors.silver.withValues(alpha: 0.34)
+            : AppColors.graphite.withValues(alpha: 0.32));
+    final Color crestColor =
+        mono.studioColors ? mono.accentHydration : mono.emphasis;
+
     return SizedBox(
       width: widget.width,
       height: widget.height,
@@ -73,15 +86,15 @@ class _HydrationWaveGaugeState extends State<HydrationWaveGauge>
                   level: animatedLevel,
                   phase: _waveController.value * math.pi * 2,
                   surfaceColor: mono.elevated,
-                  borderColor: mono.isHighContrast ? mono.primary : mono.border,
+                  borderColor: mono.isHighContrast
+                      ? mono.primary
+                      : (mono.studioColors
+                          ? mono.accentHydration.withValues(alpha: 0.45)
+                          : mono.border),
                   borderWidth: mono.isHighContrast ? 1.8 : 1.2,
-                  frontWaveColor: mono.isDark
-                      ? AppColors.alabaster.withValues(alpha: 0.90)
-                      : AppColors.lightPrimary.withValues(alpha: 0.88),
-                  backWaveColor: mono.isDark
-                      ? AppColors.silver.withValues(alpha: 0.34)
-                      : AppColors.graphite.withValues(alpha: 0.32),
-                  crestColor: mono.emphasis,
+                  frontWaveColor: frontWaveColor,
+                  backWaveColor: backWaveColor,
+                  crestColor: crestColor,
                   tickColor: mono.muted.withValues(alpha: 0.55),
                 ),
                 child: child,
@@ -303,15 +316,17 @@ class HydrationCard extends ConsumerWidget {
 
     return MonoCard(
       padding: const EdgeInsets.all(16),
+      accentColor: mono.accentHydration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
-              const FaBadge(
+              FaBadge(
                 icon: FontAwesomeIcons.droplet,
                 size: 36,
                 iconSize: 15,
+                accentColor: mono.accentHydration,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -373,8 +388,13 @@ class HydrationCard extends ConsumerWidget {
                       value: displayAmount,
                       decimals: 0,
                       suffix: displayUnit,
-                      style: AppTypography.displayMetric(mono.emphasis)
-                          .copyWith(fontSize: 28),
+                      style: AppTypography.monoNumber(
+                        mono.studioColors
+                            ? mono.accentHydration
+                            : mono.emphasis,
+                        size: 28,
+                        weight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
