@@ -43,6 +43,7 @@ jobs:
         if: hashFiles('android/gradle/wrapper/gradle-wrapper.jar') == ''
         run: |
           mkdir -p /tmp/gw
+          touch /tmp/gw/settings.gradle
           (cd /tmp/gw && gradle wrapper --gradle-version 8.14)
           cp /tmp/gw/gradlew android/gradlew
           cp /tmp/gw/gradlew.bat android/gradlew.bat
