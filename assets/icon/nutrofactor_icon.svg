@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="NutroFactor Brand Icon">
+  <defs>
+    <!-- Subtle Obsidian-to-Zinc Inner Radial Glow -->
+    <radialGradient id="obsidianGlow" cx="512" cy="512" r="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B" />
+      <stop offset="55%" stop-color="#0C0C0E" />
+      <stop offset="100%" stop-color="#000000" />
+    </radialGradient>
+  </defs>
+
+  <!-- Pure Obsidian Black Canvas -->
+  <rect x="0" y="0" width="1024" height="1024" fill="#000000" />
+  <circle cx="512" cy="512" r="480" fill="url(#obsidianGlow)" />
+
+  <!-- Concentric Precision Orbital Macro Arcs (Centered at 512, 512) -->
+  <g id="orbital-macro-arcs" fill="none" stroke-linecap="round">
+    <!-- Outer Arc (Calories / Protein): r=400, stroke-width=44, 290 deg clockwise (-90 deg to 200 deg), Pure Alabaster -->
+    <path
+      id="arc-outer-calories-protein"
+      d="M 512.00 112.00 A 400 400 0 1 1 136.12 375.19"
+      stroke="#FAFAFA"
+      stroke-width="44"
+    />
+
+    <!-- Middle Arc (Carbs): r=328, stroke-width=34, 240 deg clockwise (165 deg to 45 deg), Metallic Silver -->
+    <path
+      id="arc-middle-carbs"
+      d="M 195.18 596.89 A 328 328 0 1 1 743.93 743.93"
+      stroke="#A1A1AA"
+      stroke-width="34"
+    />
+
+    <!-- Inner Arc (Fat / Metabolic): r=268, stroke-width=26, 195 deg clockwise (35 deg to 230 deg), Graphite -->
+    <path
+      id="arc-inner-fat-metabolic"
+      d="M 731.53 665.72 A 268 268 0 1 1 339.73 306.70"
+      stroke="#52525B"
+      stroke-width="26"
+    />
+  </g>
+
+  <!-- Center Geometric "N" Monogram Fused with Orthogonal Metabolic Fulcrum -->
+  <g id="center-monogram-fulcrum" fill="#FAFAFA">
+    <!-- Left Vertical Architectural Stem -->
+    <rect x="388" y="376" width="40" height="272" />
+
+    <!-- Right Vertical Architectural Stem -->
+    <rect x="596" y="376" width="40" height="272" />
+
+    <!-- Upper-Left Half-Diagonal (Cut Parallel to Fulcrum Facet) -->
+    <polygon points="388,376 438,376 504.87,467.87 472.18,491.64" />
+
+    <!-- Lower-Right Half-Diagonal (Cut Parallel to Fulcrum Facet) -->
+    <polygon points="551.82,532.36 636,648 586,648 519.13,556.13" />
+
+    <!-- Central Metabolic Fulcrum Diamond (88x64 Equilibrium Pivot at 512, 512) -->
+    <polygon points="512,480 556,512 512,544 468,512" />
+  </g>
+</svg>

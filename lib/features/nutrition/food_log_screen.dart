@@ -1,0 +1,1947 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide Column;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart';
+import 'package:nutrofactor/core/database/app_database.dart';
+import 'package:nutrofactor/core/providers/app_providers.dart';
+import 'package:nutrofactor/core/services/haptic_service.dart';
+import 'package:nutrofactor/core/theme/app_colors.dart';
+import 'package:nutrofactor/core/theme/app_typography.dart';
+import 'package:nutrofactor/core/widgets/fa_badge.dart';
+import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
+import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
+import 'package:nutrofactor/features/nutrition/ai_meal_parser_sheet.dart';
+import 'package:nutrofactor/features/nutrition/barcode_scanner_screen.dart';
+import 'package:nutrofactor/features/nutrition/food_search_sheet.dart';
+import 'package:nutrofactor/features/nutrition/micronutrients_screen.dart';
+import 'package:nutrofactor/features/nutrition/quick_add_sheet.dart';
+import 'package:nutrofactor/features/nutrition/recipe_builder_screen.dart';
+
+/// Main Food Log tab featuring a 24-hour expandable meal timeline, quick logging
+/// actions, date navigation, empty-day copy-yesterday, and multi-select batch ops.
+class FoodLogScreen extends ConsumerStatefulWidget {
+  const FoodLogScreen({super.key});
+
+  @override
+  ConsumerState<FoodLogScreen> createState() => _FoodLogScreenState();
+}
+
+class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
+  final Set<int> _selectedLogIds = <int>{};
+  final Set<int> _collapsedHours = <int>{};
+  bool _showEmptyHours = true;
+  bool _showEarlyMorning = false;
+  String? _lastDateKey;
+
+  bool get _isMultiSelect => _selectedLogIds.isNotEmpty;
+
+  int _defaultHourForDate(DateTime date) {
+    final DateTime now = DateTime.now();
+    final bool isToday =
+        date.year == now.year && date.month == now.month && date.day == now.day;
+    return isToday ? now.hour : 12;
+  }
+
+  void _shiftDate(int deltaDays) {
+    HapticService.selection();
+    final DateTime current = ref.read(selectedDateProvider);
+    ref.read(selectedDateProvider.notifier).state = DateTime(
+      current.year,
+      current.month,
+      current.day + deltaDays,
+    );
+  }
+
+  Future<void> _pickDate() async {
+    HapticService.light();
+    final DateTime current = ref.read(selectedDateProvider);
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) {
+      HapticService.selection();
+      ref.read(selectedDateProvider.notifier).state = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+      );
+    }
+  }
+
+  Future<void> _copyYesterday(DateTime selectedDate, String dateKey) async {
+    HapticService.medium();
+    final DateTime yesterday = DateTime(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day - 1,
+    );
+    final String yesterdayKey = AppDatabase.formatDateKey(yesterday);
+    final List<int> copiedIds = await ref
+        .read(nutritionDaoProvider)
+        .copyDateToDate(yesterdayKey, dateKey);
+
+    if (!mounted) return;
+    if (copiedIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No logged meals found on the previous day to copy.'),
+        ),
+      );
+      return;
+    }
+
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Copied ${copiedIds.length} ${copiedIds.length == 1 ? 'item' : 'items'} from yesterday.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteSingleWithUndo(FoodLog log) async {
+    HapticService.light();
+    final NutritionDao dao = ref.read(nutritionDaoProvider);
+    await dao.deleteFoodLogs(<int>[log.id]);
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Removed "${log.foodNameSnapshot}"'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () async {
+            await dao.insertFoodLog(
+              FoodLogsCompanion.insert(
+                dateKey: log.dateKey,
+                hourSlot: log.hourSlot,
+                mealLabel: Value<String>(log.mealLabel),
+                foodItemId: Value<int?>(log.foodItemId),
+                foodNameSnapshot: log.foodNameSnapshot,
+                quantityG: log.quantityG,
+                calories: log.calories,
+                proteinG: log.proteinG,
+                carbsG: log.carbsG,
+                fatG: log.fatG,
+                fiberG: Value<double>(log.fiberG),
+                microsJson: Value<String>(log.microsJson),
+                loggedAt: Value<DateTime>(log.loggedAt),
+              ),
+            );
+            await ref.read(nutroActionsProvider).refreshExpenditure();
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openEditFoodLogSheet(FoodLog log) async {
+    HapticService.light();
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: log.foodNameSnapshot,
+      subtitle: 'Edit logged entry · ${log.hourSlot.toString().padLeft(2, '0')}:00',
+      maxHeightFactor: 0.78,
+      builder: (BuildContext sheetCtx) => _EditLoggedEntryBody(
+        log: log,
+        onDeleted: () => _deleteSingleWithUndo(log),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Multi-Select Batch Operations
+  // ---------------------------------------------------------------------------
+
+  void _toggleSelection(int id) {
+    HapticService.selection();
+    setState(() {
+      if (_selectedLogIds.contains(id)) {
+        _selectedLogIds.remove(id);
+      } else {
+        _selectedLogIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _batchCopyToDate(String targetDateKey, String label) async {
+    if (_selectedLogIds.isEmpty) return;
+    final List<int> ids = _selectedLogIds.toList();
+    final List<int> inserted = await ref
+        .read(nutritionDaoProvider)
+        .copyFoodLogsToDate(ids, targetDateKey);
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    HapticService.medium();
+
+    if (!mounted) return;
+    setState(() => _selectedLogIds.clear());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Copied ${inserted.length} ${inserted.length == 1 ? 'item' : 'items'} to $label.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _batchMoveHour() async {
+    if (_selectedLogIds.isEmpty) return;
+    HapticService.light();
+
+    final int? chosenHour = await showMonoBottomSheet<int?>(
+      context: context,
+      title: 'Move to Hour Slot',
+      subtitle:
+          'Relocate ${_selectedLogIds.length} selected ${_selectedLogIds.length == 1 ? 'entry' : 'entries'}',
+      maxHeightFactor: 0.65,
+      builder: (BuildContext sheetCtx) {
+        final MonoPalette mono = sheetCtx.mono;
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.9,
+          ),
+          itemCount: 24,
+          itemBuilder: (BuildContext ctx, int hour) {
+            return InkWell(
+              onTap: () {
+                HapticService.selection();
+                Navigator.of(sheetCtx).pop<int>(hour);
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: mono.card,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: mono.border,
+                    width: mono.borderWidth,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${hour.toString().padLeft(2, '0')}:00',
+                  style: AppTypography.monoNumber(
+                    mono.primary,
+                    size: 13,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (chosenHour == null || !mounted) return;
+    final List<int> ids = _selectedLogIds.toList();
+    await ref
+        .read(nutritionDaoProvider)
+        .moveFoodLogsToHour(ids, chosenHour);
+    HapticService.medium();
+
+    if (!mounted) return;
+    setState(() {
+      _collapsedHours.remove(chosenHour);
+      _selectedLogIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Moved ${ids.length} ${ids.length == 1 ? 'item' : 'items'} to ${chosenHour.toString().padLeft(2, '0')}:00.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _batchSaveAsRecipe(
+    List<FoodLog> allDayLogs,
+    String dateKey,
+    int defaultHour,
+  ) async {
+    final List<FoodLog> chosenLogs = allDayLogs
+        .where((FoodLog l) => _selectedLogIds.contains(l.id))
+        .toList();
+    if (chosenLogs.isEmpty) return;
+
+    HapticService.light();
+    final NutritionDao dao = ref.read(nutritionDaoProvider);
+    final List<RecipeIngredientDraft> drafts = <RecipeIngredientDraft>[];
+    for (final FoodLog log in chosenLogs) {
+      if (log.foodItemId != null) {
+        final FoodItem? dbItem = await dao.getFoodItemById(log.foodItemId!);
+        if (dbItem != null) {
+          drafts.add(
+            RecipeIngredientDraft.fromFoodItem(dbItem, grams: log.quantityG),
+          );
+          continue;
+        }
+      }
+      drafts.add(RecipeIngredientDraft.fromFoodLog(log));
+    }
+
+    if (!mounted) return;
+    setState(() => _selectedLogIds.clear());
+
+    final FoodItem? created = await Navigator.of(context).push<FoodItem?>(
+      MaterialPageRoute<FoodItem?>(
+        builder: (_) => RecipeBuilderScreen(
+          dateKey: dateKey,
+          hourSlot: defaultHour,
+          initialIngredients: drafts,
+          initialRecipeName: 'Custom Meal Recipe',
+        ),
+      ),
+    );
+
+    if (created != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved recipe "${created.name}".')),
+      );
+    }
+  }
+
+  Future<void> _batchDelete() async {
+    if (_selectedLogIds.isEmpty) return;
+    final List<int> ids = _selectedLogIds.toList();
+    await ref.read(nutritionDaoProvider).deleteFoodLogs(ids);
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    HapticService.medium();
+
+    if (!mounted) return;
+    setState(() => _selectedLogIds.clear());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Deleted ${ids.length} ${ids.length == 1 ? 'entry' : 'entries'}.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final DateTime selectedDate = ref.watch(selectedDateProvider);
+    final String dateKey = ref.watch(selectedDateKeyProvider);
+    final AsyncValue<List<FoodLog>> logsAsync =
+        ref.watch(selectedDayFoodLogsProvider);
+    final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
+    final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
+
+    if (_lastDateKey != dateKey) {
+      _lastDateKey = dateKey;
+      if (_selectedLogIds.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _selectedLogIds.clear());
+        });
+      }
+    }
+
+    final List<FoodLog> dayLogs = logsAsync.valueOrNull ?? const <FoodLog>[];
+    final int defaultHour = _defaultHourForDate(selectedDate);
+
+    // Group logs by hour slot (0..23)
+    final Map<int, List<FoodLog>> logsByHour = <int, List<FoodLog>>{};
+    for (final FoodLog log in dayLogs) {
+      logsByHour.putIfAbsent(log.hourSlot.clamp(0, 23), () => <FoodLog>[]).add(
+            log,
+          );
+    }
+
+    // Determine visible hour slots
+    final List<int> visibleHours = <int>[];
+    for (int h = 0; h < 24; h++) {
+      final bool hasLogs = (logsByHour[h]?.isNotEmpty ?? false);
+      final bool isEarly = h < 6;
+      if (hasLogs) {
+        visibleHours.add(h);
+      } else if (_showEmptyHours && (!isEarly || _showEarlyMorning)) {
+        visibleHours.add(h);
+      }
+    }
+
+    final DateTime today = DateTime.now();
+    final String todayKey = AppDatabase.formatDateKey(today);
+    final String tomorrowKey = AppDatabase.formatDateKey(
+      DateTime(selectedDate.year, selectedDate.month, selectedDate.day + 1),
+    );
+
+    return Scaffold(
+      backgroundColor: mono.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: <Widget>[
+            CustomScrollView(
+              slivers: <Widget>[
+                // Top Date Navigator or Multi-Select Header
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: _isMultiSelect
+                        ? _MultiSelectBanner(
+                            count: _selectedLogIds.length,
+                            totalCount: dayLogs.length,
+                            onSelectAll: () {
+                              HapticService.selection();
+                              setState(() {
+                                if (_selectedLogIds.length == dayLogs.length) {
+                                  _selectedLogIds.clear();
+                                } else {
+                                  _selectedLogIds
+                                    ..clear()
+                                    ..addAll(dayLogs.map((FoodLog l) => l.id));
+                                }
+                              });
+                            },
+                            onCancel: () {
+                              HapticService.light();
+                              setState(() => _selectedLogIds.clear());
+                            },
+                          )
+                        : _DateNavigatorHeader(
+                            selectedDate: selectedDate,
+                            onPrev: () => _shiftDate(-1),
+                            onNext: () => _shiftDate(1),
+                            onPickDate: _pickDate,
+                          ),
+                  ),
+                ),
+
+                // Compact Macro Summary Strip
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _MacroSummaryStrip(
+                      totals: totals,
+                      targets: targets,
+                      onTapMicros: () {
+                        HapticService.light();
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MicronutrientsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                // 6-Action Quick Row
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    child: _QuickActionRow(
+                      onSearch: () {
+                        HapticService.light();
+                        showFoodSearchSheet(
+                          context,
+                          ref,
+                          dateKey: dateKey,
+                          hourSlot: defaultHour,
+                        );
+                      },
+                      onBarcode: () {
+                        HapticService.light();
+                        Navigator.of(context).push<bool>(
+                          MaterialPageRoute<bool>(
+                            builder: (_) => BarcodeScannerScreen(
+                              dateKey: dateKey,
+                              hourSlot: defaultHour,
+                            ),
+                          ),
+                        );
+                      },
+                      onAiParse: () {
+                        HapticService.light();
+                        showAiMealParserSheet(
+                          context,
+                          ref,
+                          dateKey: dateKey,
+                          hourSlot: defaultHour,
+                        );
+                      },
+                      onQuickAdd: () {
+                        HapticService.light();
+                        showQuickAddSheet(
+                          context,
+                          ref,
+                          dateKey: dateKey,
+                          hourSlot: defaultHour,
+                        );
+                      },
+                      onRecipe: () {
+                        HapticService.light();
+                        Navigator.of(context).push<FoodItem?>(
+                          MaterialPageRoute<FoodItem?>(
+                            builder: (_) => RecipeBuilderScreen(
+                              dateKey: dateKey,
+                              hourSlot: defaultHour,
+                            ),
+                          ),
+                        );
+                      },
+                      onMicros: () {
+                        HapticService.light();
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MicronutrientsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                // Empty State Card when day has 0 meals
+                if (dayLogs.isEmpty && !logsAsync.isLoading)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: MonoCard(
+                        elevated: true,
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: <Widget>[
+                            const FaBadge(
+                              icon: FontAwesomeIcons.utensils,
+                              size: 46,
+                              iconSize: 18,
+                              inverted: true,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No meals logged for ${_relativeDateLabel(selectedDate)}',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.title(mono.primary),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Log from the 600+ offline staple database, scan a barcode, parse a full meal, or duplicate yesterday\'s timeline.',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.bodyMuted(mono.secondary),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () =>
+                                        _copyYesterday(selectedDate, dateKey),
+                                    icon: FaIcon(
+                                      FontAwesomeIcons.copy,
+                                      size: 13,
+                                      color: mono.primary,
+                                    ),
+                                    label: const Text("Copy Yesterday's Meals"),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  HapticService.light();
+                                  showFoodSearchSheet(
+                                    context,
+                                    ref,
+                                    dateKey: dateKey,
+                                    hourSlot: defaultHour,
+                                  );
+                                },
+                                icon: FaIcon(
+                                  FontAwesomeIcons.plus,
+                                  size: 13,
+                                  color: mono.onEmphasis,
+                                ),
+                                label: const Text('Log First Meal'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // Timeline Filter Bar
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                    child: Row(
+                      children: <Widget>[
+                        Text(
+                          '24-HOUR TIMELINE',
+                          style: AppTypography.microLabel(mono.secondary),
+                        ),
+                        const Spacer(),
+                        _TimelineToggleChip(
+                          label: '00–05',
+                          active: _showEarlyMorning,
+                          onTap: () {
+                            HapticService.selection();
+                            setState(() {
+                              _showEarlyMorning = !_showEarlyMorning;
+                              if (_showEarlyMorning) _showEmptyHours = true;
+                            });
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        _TimelineToggleChip(
+                          label: _showEmptyHours ? 'Hide Empty' : 'Show Empty',
+                          active: _showEmptyHours,
+                          onTap: () {
+                            HapticService.selection();
+                            setState(() => _showEmptyHours = !_showEmptyHours);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Expandable 24-Hour Timeline Slots
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    _isMultiSelect ? 116 : 32,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (BuildContext ctx, int idx) {
+                        final int hour = visibleHours[idx];
+                        final List<FoodLog> slotLogs =
+                            logsByHour[hour] ?? const <FoodLog>[];
+                        final bool isExpanded = slotLogs.isNotEmpty &&
+                            !_collapsedHours.contains(hour);
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _HourTimelineBlock(
+                            hour: hour,
+                            logs: slotLogs,
+                            isExpanded: isExpanded,
+                            isMultiSelect: _isMultiSelect,
+                            selectedLogIds: _selectedLogIds,
+                            onToggleExpand: slotLogs.isEmpty
+                                ? () {
+                                    HapticService.light();
+                                    showFoodSearchSheet(
+                                      context,
+                                      ref,
+                                      dateKey: dateKey,
+                                      hourSlot: hour,
+                                    );
+                                  }
+                                : () {
+                                    HapticService.selection();
+                                    setState(() {
+                                      if (_collapsedHours.contains(hour)) {
+                                        _collapsedHours.remove(hour);
+                                      } else {
+                                        _collapsedHours.add(hour);
+                                      }
+                                    });
+                                  },
+                            onAddToHour: () {
+                              HapticService.light();
+                              showFoodSearchSheet(
+                                context,
+                                ref,
+                                dateKey: dateKey,
+                                hourSlot: hour,
+                              );
+                            },
+                            onTapLog: (FoodLog log) {
+                              if (_isMultiSelect) {
+                                _toggleSelection(log.id);
+                              } else {
+                                _openEditFoodLogSheet(log);
+                              }
+                            },
+                            onLongPressLog: (FoodLog log) {
+                              HapticService.medium();
+                              setState(() {
+                                _selectedLogIds.add(log.id);
+                              });
+                            },
+                            onSwipeDelete: _deleteSingleWithUndo,
+                          ),
+                        );
+                      },
+                      childCount: visibleHours.length,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Multi-Select Floating Action Bar
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: IgnorePointer(
+                ignoring: !_isMultiSelect,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  offset: _isMultiSelect
+                      ? Offset.zero
+                      : const Offset(0, 1.3),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: _isMultiSelect ? 1.0 : 0.0,
+                    child: _MultiSelectActionBar(
+                      onCopyToday: () => _batchCopyToDate(todayKey, 'Today'),
+                      onCopyTomorrow: () =>
+                          _batchCopyToDate(tomorrowKey, 'Tomorrow'),
+                      onMoveHour: _batchMoveHour,
+                      onSaveRecipe: () =>
+                          _batchSaveAsRecipe(dayLogs, dateKey, defaultHour),
+                      onDelete: _batchDelete,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _relativeDateLabel(DateTime date) {
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime d = DateTime(date.year, date.month, date.day);
+    final int diff = d.difference(today).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == -1) return 'Yesterday';
+    if (diff == 1) return 'Tomorrow';
+    return DateFormat('EEE, MMM d').format(date);
+  }
+}
+
+class _DateNavigatorHeader extends StatelessWidget {
+  const _DateNavigatorHeader({
+    required this.selectedDate,
+    required this.onPrev,
+    required this.onNext,
+    required this.onPickDate,
+  });
+
+  final DateTime selectedDate;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+  final VoidCallback onPickDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime target = DateTime(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day,
+    );
+    final int diff = target.difference(today).inDays;
+
+    final String title;
+    if (diff == 0) {
+      title = 'Today';
+    } else if (diff == -1) {
+      title = 'Yesterday';
+    } else if (diff == 1) {
+      title = 'Tomorrow';
+    } else {
+      title = DateFormat('EEEE').format(selectedDate);
+    }
+
+    final String subtitle = DateFormat('MMM d, yyyy').format(selectedDate);
+
+    return Row(
+      children: <Widget>[
+        FaBadge(
+          icon: FontAwesomeIcons.chevronLeft,
+          size: 38,
+          iconSize: 13,
+          onTap: onPrev,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: InkWell(
+            onTap: onPickDate,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: mono.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: mono.border,
+                  width: mono.borderWidth,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.calendarDay,
+                    size: 13,
+                    color: mono.secondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    title,
+                    style: AppTypography.title(mono.emphasis)
+                        .copyWith(fontSize: 14),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '· $subtitle',
+                    style: AppTypography.caption(mono.secondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        FaBadge(
+          icon: FontAwesomeIcons.chevronRight,
+          size: 38,
+          iconSize: 13,
+          onTap: onNext,
+        ),
+      ],
+    );
+  }
+}
+
+class _MultiSelectBanner extends StatelessWidget {
+  const _MultiSelectBanner({
+    required this.count,
+    required this.totalCount,
+    required this.onSelectAll,
+    required this.onCancel,
+  });
+
+  final int count;
+  final int totalCount;
+  final VoidCallback onSelectAll;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: mono.emphasis,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: <Widget>[
+          FaIcon(
+            FontAwesomeIcons.solidSquareCheck,
+            size: 14,
+            color: mono.onEmphasis,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$count Selected',
+            style: AppTypography.title(mono.onEmphasis).copyWith(fontSize: 14),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: onSelectAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Text(
+                count == totalCount ? 'Clear' : 'Select All',
+                style: AppTypography.caption(mono.onEmphasis)
+                    .copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onCancel,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: FaIcon(
+                FontAwesomeIcons.xmark,
+                size: 14,
+                color: mono.onEmphasis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MacroSummaryStrip extends StatelessWidget {
+  const _MacroSummaryStrip({
+    required this.totals,
+    required this.targets,
+    required this.onTapMicros,
+  });
+
+  final DailyMacroTotals totals;
+  final MacroTargets targets;
+  final VoidCallback onTapMicros;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final double kcalRatio =
+        targets.calories > 0 ? totals.calories / targets.calories : 0.0;
+    final int remainingKcal = (targets.calories - totals.calories).round();
+
+    return MonoCard(
+      padding: const EdgeInsets.all(14),
+      onTap: onTapMicros,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: <Widget>[
+                  RollingNumber(
+                    value: totals.calories,
+                    decimals: 0,
+                    style: AppTypography.monoNumber(
+                      mono.emphasis,
+                      size: 24,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '/ ${targets.calories} kcal',
+                    style: AppTypography.monoNumber(
+                      mono.secondary,
+                      size: 13,
+                      weight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: mono.elevated,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: mono.border,
+                    width: mono.borderWidth,
+                  ),
+                ),
+                child: Text(
+                  remainingKcal >= 0
+                      ? '$remainingKcal left'
+                      : '+${remainingKcal.abs()} over',
+                  style: AppTypography.monoNumber(
+                    remainingKcal >= 0 ? mono.primary : mono.emphasis,
+                    size: 11,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _ThinMonoBar(ratio: kcalRatio, height: 5),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _MacroMiniColumn(
+                  label: 'PROTEIN',
+                  consumed: totals.proteinG,
+                  target: targets.proteinG,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _MacroMiniColumn(
+                  label: 'CARBS',
+                  consumed: totals.carbsG,
+                  target: targets.carbsG,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _MacroMiniColumn(
+                  label: 'FAT',
+                  consumed: totals.fatG,
+                  target: targets.fatG,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MacroMiniColumn extends StatelessWidget {
+  const _MacroMiniColumn({
+    required this.label,
+    required this.consumed,
+    required this.target,
+  });
+
+  final String label;
+  final double consumed;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final double ratio = target > 0 ? consumed / target : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Text(
+              label,
+              style: AppTypography.microLabel(mono.secondary)
+                  .copyWith(fontSize: 9),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${consumed.round()}/${target}g',
+                  style: AppTypography.monoNumber(
+                    mono.primary,
+                    size: 11,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        _ThinMonoBar(ratio: ratio, height: 3.5),
+      ],
+    );
+  }
+}
+
+class _ThinMonoBar extends StatelessWidget {
+  const _ThinMonoBar({required this.ratio, required this.height});
+
+  final double ratio;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ColoredBox(color: mono.border),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AnimatedFractionallySizedBox(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                widthFactor: ratio.clamp(0.0, 1.0),
+                child: ColoredBox(color: mono.emphasis),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionRow extends StatelessWidget {
+  const _QuickActionRow({
+    required this.onSearch,
+    required this.onBarcode,
+    required this.onAiParse,
+    required this.onQuickAdd,
+    required this.onRecipe,
+    required this.onMicros,
+  });
+
+  final VoidCallback onSearch;
+  final VoidCallback onBarcode;
+  final VoidCallback onAiParse;
+  final VoidCallback onQuickAdd;
+  final VoidCallback onRecipe;
+  final VoidCallback onMicros;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.magnifyingGlass,
+            label: 'Search',
+            onTap: onSearch,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.barcode,
+            label: 'Scan',
+            onTap: onBarcode,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.wandMagicSparkles,
+            label: 'AI Parse',
+            onTap: onAiParse,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.calculator,
+            label: 'Quick',
+            onTap: onQuickAdd,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.kitchenSet,
+            label: 'Recipe',
+            onTap: onRecipe,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _QuickActionTile(
+            icon: FontAwesomeIcons.capsules,
+            label: 'Micros',
+            onTap: onMicros,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final BorderRadius radius = BorderRadius.circular(12);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        decoration: BoxDecoration(
+          color: mono.card,
+          borderRadius: radius,
+          border: Border.all(color: mono.border, width: mono.borderWidth),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              FaIcon(icon, size: 14, color: mono.emphasis),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(mono.secondary)
+                    .copyWith(fontSize: 10, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimelineToggleChip extends StatelessWidget {
+  const _TimelineToggleChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? mono.elevated : mono.card,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: active ? mono.primary : mono.border,
+            width: mono.borderWidth,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.caption(
+            active ? mono.primary : mono.muted,
+          ).copyWith(fontSize: 10.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+class _HourTimelineBlock extends StatelessWidget {
+  const _HourTimelineBlock({
+    required this.hour,
+    required this.logs,
+    required this.isExpanded,
+    required this.isMultiSelect,
+    required this.selectedLogIds,
+    required this.onToggleExpand,
+    required this.onAddToHour,
+    required this.onTapLog,
+    required this.onLongPressLog,
+    required this.onSwipeDelete,
+  });
+
+  final int hour;
+  final List<FoodLog> logs;
+  final bool isExpanded;
+  final bool isMultiSelect;
+  final Set<int> selectedLogIds;
+  final VoidCallback onToggleExpand;
+  final VoidCallback onAddToHour;
+  final ValueChanged<FoodLog> onTapLog;
+  final ValueChanged<FoodLog> onLongPressLog;
+  final ValueChanged<FoodLog> onSwipeDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final bool hasLogs = logs.isNotEmpty;
+    final double hourKcal = logs.fold<double>(
+      0.0,
+      (double sum, FoodLog l) => sum + l.calories,
+    );
+    final String hourStr = '${hour.toString().padLeft(2, '0')}:00';
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: hasLogs ? mono.card : mono.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasLogs ? mono.border : mono.border.withValues(alpha: 0.65),
+          width: mono.borderWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // Hour header row
+          InkWell(
+            onTap: onToggleExpand,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: hasLogs ? 10 : 8,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasLogs ? mono.emphasis : mono.card,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: hasLogs ? mono.emphasis : mono.border,
+                        width: mono.borderWidth,
+                      ),
+                    ),
+                    child: Text(
+                      hourStr,
+                      style: AppTypography.monoNumber(
+                        hasLogs ? mono.onEmphasis : mono.muted,
+                        size: 11.5,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: hasLogs
+                        ? Row(
+                            children: <Widget>[
+                              Text(
+                                '${hourKcal.round()} kcal',
+                                style: AppTypography.monoNumber(
+                                  mono.emphasis,
+                                  size: 14,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${logs.length} ${logs.length == 1 ? 'item' : 'items'}',
+                                style: AppTypography.caption(mono.secondary),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _hourWindowLabel(hour),
+                            style: AppTypography.caption(mono.muted),
+                          ),
+                  ),
+                  if (hasLogs) ...<Widget>[
+                    FaIcon(
+                      isExpanded
+                          ? FontAwesomeIcons.chevronUp
+                          : FontAwesomeIcons.chevronDown,
+                      size: 11,
+                      color: mono.secondary,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  InkWell(
+                    onTap: onAddToHour,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: mono.elevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: mono.border,
+                          width: mono.borderWidth,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: FaIcon(
+                        FontAwesomeIcons.plus,
+                        size: 11,
+                        color: hasLogs ? mono.emphasis : mono.secondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Expanded logged items
+          if (isExpanded && hasLogs) ...<Widget>[
+            Divider(height: 1, thickness: mono.borderWidth, color: mono.border),
+            ...List<Widget>.generate(logs.length, (int i) {
+              final FoodLog log = logs[i];
+              final bool isSelected = selectedLogIds.contains(log.id);
+              final bool isLast = i == logs.length - 1;
+
+              final Widget tile = InkWell(
+                onTap: () => onTapLog(log),
+                onLongPress: () => onLongPressLog(log),
+                borderRadius: isLast
+                    ? const BorderRadius.vertical(bottom: Radius.circular(14))
+                    : BorderRadius.zero,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? mono.emphasis.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                    border: isLast
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              color: mono.border.withValues(alpha: 0.6),
+                              width: mono.borderWidth,
+                            ),
+                          ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      if (isMultiSelect) ...<Widget>[
+                        FaIcon(
+                          isSelected
+                              ? FontAwesomeIcons.solidSquareCheck
+                              : FontAwesomeIcons.square,
+                          size: 16,
+                          color: isSelected ? mono.emphasis : mono.muted,
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              log.foodNameSnapshot,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.title(mono.primary)
+                                  .copyWith(fontSize: 13.5),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${log.quantityG.round()}g · ${log.mealLabel} · P${log.proteinG.round()} C${log.carbsG.round()} F${log.fatG.round()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(mono.secondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            '${log.calories.round()}',
+                            style: AppTypography.monoNumber(
+                              mono.emphasis,
+                              size: 15,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'kcal',
+                            style: AppTypography.caption(mono.muted)
+                                .copyWith(fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+
+              if (isMultiSelect) return tile;
+
+              return Dismissible(
+                key: ValueKey<String>('food_log_${log.id}'),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 18),
+                  color: mono.elevated,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        'DELETE',
+                        style: AppTypography.microLabel(mono.emphasis),
+                      ),
+                      const SizedBox(width: 8),
+                      FaIcon(
+                        FontAwesomeIcons.trashCan,
+                        size: 14,
+                        color: mono.emphasis,
+                      ),
+                    ],
+                  ),
+                ),
+                onDismissed: (_) => onSwipeDelete(log),
+                child: tile,
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _hourWindowLabel(int hour) {
+    if (hour < 6) return 'Early Morning';
+    if (hour < 11) return 'Morning';
+    if (hour < 15) return 'Midday';
+    if (hour < 18) return 'Afternoon';
+    if (hour < 22) return 'Evening';
+    return 'Late Night';
+  }
+}
+
+class _MultiSelectActionBar extends StatelessWidget {
+  const _MultiSelectActionBar({
+    required this.onCopyToday,
+    required this.onCopyTomorrow,
+    required this.onMoveHour,
+    required this.onSaveRecipe,
+    required this.onDelete,
+  });
+
+  final VoidCallback onCopyToday;
+  final VoidCallback onCopyTomorrow;
+  final VoidCallback onMoveHour;
+  final VoidCallback onSaveRecipe;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: mono.elevated,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: mono.emphasis, width: mono.borderWidth),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.calendarDay,
+                label: 'Today',
+                onTap: onCopyToday,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.arrowRight,
+                label: 'Tomorrow',
+                onTap: onCopyTomorrow,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.clock,
+                label: 'Move Hr',
+                onTap: onMoveHour,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.kitchenSet,
+                label: 'Recipe',
+                onTap: onSaveRecipe,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.trashCan,
+                label: 'Delete',
+                onTap: onDelete,
+                emphasized: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BatchActionItem extends StatelessWidget {
+  const _BatchActionItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.emphasized = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            FaIcon(
+              icon,
+              size: 14,
+              color: emphasized ? mono.emphasis : mono.primary,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(
+                emphasized ? mono.emphasis : mono.secondary,
+              ).copyWith(fontSize: 9.5, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditLoggedEntryBody extends ConsumerStatefulWidget {
+  const _EditLoggedEntryBody({
+    required this.log,
+    required this.onDeleted,
+  });
+
+  final FoodLog log;
+  final VoidCallback onDeleted;
+
+  @override
+  ConsumerState<_EditLoggedEntryBody> createState() =>
+      _EditLoggedEntryBodyState();
+}
+
+class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
+  late double _grams;
+  late int _hourSlot;
+  late String _mealLabel;
+  late final TextEditingController _gramsCtrl;
+  bool _saving = false;
+
+  static const List<String> _mealLabels = <String>[
+    'Breakfast',
+    'Lunch',
+    'Dinner',
+    'Snack',
+    'Pre-Workout',
+    'Post-Workout',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _grams = widget.log.quantityG > 0 ? widget.log.quantityG : 100.0;
+    _hourSlot = widget.log.hourSlot.clamp(0, 23);
+    _mealLabel = widget.log.mealLabel;
+    _gramsCtrl = TextEditingController(text: _grams.round().toString());
+  }
+
+  @override
+  void dispose() {
+    _gramsCtrl.dispose();
+    super.dispose();
+  }
+
+  double get _scaleRatio {
+    final double base = widget.log.quantityG > 0 ? widget.log.quantityG : 100.0;
+    return _grams / base;
+  }
+
+  Future<void> _saveChanges() async {
+    setState(() => _saving = true);
+    try {
+      final double ratio = _scaleRatio;
+      double r2(double v) => double.parse((v * ratio).toStringAsFixed(2));
+
+      String scaledMicrosJson = widget.log.microsJson;
+      if (widget.log.microsJson.isNotEmpty && widget.log.microsJson != '{}') {
+        try {
+          final Object? decoded = jsonDecode(widget.log.microsJson);
+          if (decoded is Map<String, dynamic>) {
+            final Map<String, double> scaled = <String, double>{};
+            for (final MapEntry<String, dynamic> e in decoded.entries) {
+              if (e.value is num) {
+                scaled[e.key] = r2((e.value as num).toDouble());
+              }
+            }
+            scaledMicrosJson = jsonEncode(scaled);
+          }
+        } catch (_) {}
+      }
+
+      await ref.read(nutritionDaoProvider).updateFoodLog(
+            FoodLogsCompanion(
+              id: Value<int>(widget.log.id),
+              hourSlot: Value<int>(_hourSlot),
+              mealLabel: Value<String>(_mealLabel),
+              quantityG: Value<double>(double.parse(_grams.toStringAsFixed(1))),
+              calories: Value<double>(r2(widget.log.calories)),
+              proteinG: Value<double>(r2(widget.log.proteinG)),
+              carbsG: Value<double>(r2(widget.log.carbsG)),
+              fatG: Value<double>(r2(widget.log.fatG)),
+              fiberG: Value<double>(r2(widget.log.fiberG)),
+              microsJson: Value<String>(scaledMicrosJson),
+            ),
+          );
+      await ref.read(nutroActionsProvider).refreshExpenditure();
+      HapticService.medium();
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final double ratio = _scaleRatio;
+    final double kcal = widget.log.calories * ratio;
+    final double protein = widget.log.proteinG * ratio;
+    final double carbs = widget.log.carbsG * ratio;
+    final double fat = widget.log.fatG * ratio;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          MonoCard(
+            backgroundColor: mono.card,
+            child: Row(
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'SCALED ENERGY',
+                      style: AppTypography.microLabel(mono.secondary),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: <Widget>[
+                        RollingNumber(
+                          value: kcal,
+                          decimals: 0,
+                          style: AppTypography.displayMetric(mono.emphasis),
+                        ),
+                        const SizedBox(width: 5),
+                        Text('kcal', style: AppTypography.caption(mono.secondary)),
+                      ],
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  'P ${protein.toStringAsFixed(1)}g\nC ${carbs.toStringAsFixed(1)}g\nF ${fat.toStringAsFixed(1)}g',
+                  textAlign: TextAlign.right,
+                  style: AppTypography.monoNumber(mono.primary, size: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              OutlinedButton(
+                onPressed: () {
+                  HapticService.selection();
+                  setState(() {
+                    _grams = (_grams - 10.0).clamp(1.0, 10000.0);
+                    _gramsCtrl.text = _grams.round().toString();
+                  });
+                },
+                child: const Text('-10g'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _gramsCtrl,
+                  textAlign: TextAlign.center,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  style: AppTypography.monoNumber(mono.emphasis, size: 17),
+                  decoration: const InputDecoration(suffixText: 'g'),
+                  onChanged: (String v) {
+                    final double? parsed = double.tryParse(v.trim());
+                    if (parsed != null && parsed > 0) {
+                      setState(() => _grams = parsed.clamp(1.0, 10000.0));
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: () {
+                  HapticService.selection();
+                  setState(() {
+                    _grams = (_grams + 10.0).clamp(1.0, 10000.0);
+                    _gramsCtrl.text = _grams.round().toString();
+                  });
+                },
+                child: const Text('+10g'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text('HOUR SLOT', style: AppTypography.microLabel(mono.secondary)),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 32,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: 24,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (BuildContext ctx, int h) {
+                final bool sel = h == _hourSlot;
+                return GestureDetector(
+                  onTap: () {
+                    HapticService.selection();
+                    setState(() => _hourSlot = h);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: sel ? mono.emphasis : mono.card,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: sel ? mono.emphasis : mono.border,
+                        width: mono.borderWidth,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${h.toString().padLeft(2, '0')}:00',
+                      style: AppTypography.monoNumber(
+                        sel ? mono.onEmphasis : mono.secondary,
+                        size: 11.5,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _mealLabels.map((String label) {
+              final bool sel = label == _mealLabel;
+              return GestureDetector(
+                onTap: () {
+                  HapticService.selection();
+                  setState(() => _mealLabel = label);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: sel ? mono.emphasis : mono.card,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: sel ? mono.emphasis : mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    style: AppTypography.caption(
+                      sel ? mono.onEmphasis : mono.secondary,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: <Widget>[
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onDeleted();
+                },
+                icon: FaIcon(
+                  FontAwesomeIcons.trashCan,
+                  size: 13,
+                  color: mono.primary,
+                ),
+                label: const Text('Delete'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _saving ? null : _saveChanges,
+                  icon: FaIcon(
+                    FontAwesomeIcons.check,
+                    size: 13,
+                    color: mono.onEmphasis,
+                  ),
+                  label: Text(_saving ? 'Saving...' : 'Update Entry'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
