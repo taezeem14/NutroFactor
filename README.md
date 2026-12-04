@@ -1,282 +1,339 @@
 <div align="center">
 
-<img src="assets/icon/nutrofactor_icon.svg" alt="NutroFactor Emblem" width="120" height="120" />
+<img src="assets/icon/nutrofactor_icon.svg" alt="NutroFactor Emblem" width="112" height="112" />
 
-# N U T R O F A C T O R
+# NutroFactor
 
-**Obsidian-Grade Adaptive TDEE, Macro, Step, Hydration & Wellness Science — 100% Local, Free & Open Source.**
+**Adaptive TDEE, Macro Coaching, Sensor-Fused Step Telemetry & Wellness Science — 100% Local, Offline-First & Open Source.**
 
 [![Build NutroFactor Release APKs](https://github.com/taezeem14/NutroFactor/actions/workflows/build_apk.yml/badge.svg)](https://github.com/taezeem14/NutroFactor/actions/workflows/build_apk.yml)
-[![MIT License](https://img.shields.io/badge/license-MIT-09090B?style=flat&labelColor=18181B&color=FAFAFA&logoColor=000000)](LICENSE)
-[![Flutter](https://img.shields.io/badge/Flutter-3.24%2B%20%7C%20Dart%203.5%2B-09090B?style=flat&labelColor=18181B&color=A1A1AA)](https://flutter.dev)
-[![Android API](https://img.shields.io/badge/Android-API%2024%2B%20(7.0%2B)-09090B?style=flat&labelColor=18181B&color=A1A1AA)](https://github.com/taezeem14/NutroFactor/releases)
-[![Zero Telemetry](https://img.shields.io/badge/Privacy-100%25%20Local%20SQLite-09090B?style=flat&labelColor=18181B&color=FAFAFA)](#privacy-manifesto)
+[![Latest Release](https://img.shields.io/github/v/release/taezeem14/NutroFactor?label=Release&labelColor=09090B&color=E8734A)](https://github.com/taezeem14/NutroFactor/releases/latest)
+[![Flutter](https://img.shields.io/badge/Flutter-3.41.3%20%7C%20Dart%203.5%2B-09090B?labelColor=18181B&color=5B8DEF)](https://flutter.dev)
+[![Android](https://img.shields.io/badge/Android-API%2024%2B%20(7.0%2B)-09090B?labelColor=18181B&color=34D399)](https://github.com/taezeem14/NutroFactor/releases)
+[![Storage](https://img.shields.io/badge/Storage-Local%20SQLite%20(WAL)-09090B?labelColor=18181B&color=8B7CF6)](#privacy--data-sovereignty)
+[![License: MIT](https://img.shields.io/badge/License-MIT-09090B?labelColor=18181B&color=FAFAFA)](LICENSE)
 
-[Download Latest APK](#direct-download-android-apk) · [Feature Showcase](#feature-showcase) · [Metabolic Math Engine](#mathematical-architecture) · [Privacy Manifesto](#privacy-manifesto) · [Build Locally](#local-build--verification)
+<p>
+  <a href="#download-android-apk"><strong>Download APK</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#core-capabilities"><strong>Capabilities</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#studio-design-system"><strong>Studio UI</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#system-architecture"><strong>Architecture</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#mathematical-specification"><strong>Metabolic Math</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#privacy--data-sovereignty"><strong>Privacy</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#local-build--verification"><strong>Build Locally</strong></a>
+</p>
 
 </div>
 
 ---
 
-**NutroFactor** is a zero-paywall, offline-first, privacy-hardened **Flutter** mobile application inspired by the adaptive metabolic science of MacroFactor — unified with a hardware **Daily Step Counter**, **Smart Wake-Window Hydration Engine**, **Intermittent Fasting Metabolic Timer**, **20-Micronutrient RDA Tracker**, **8-Site US Navy Body Fat % Calculator**, and a **PIN-Locked Local Progress Photo Vault**.
+**NutroFactor** is a zero-paywall, privacy-hardened **Flutter & Kotlin** metabolic coaching and health telemetry application. Modeled around the adaptive energy-balance principles of modern nutrition science, it pairs a pure-Dart **Adaptive TDEE & Macro Allocation Engine** with an always-active **Native Android Step Sensor Service**, **Home-Screen Widget & Quick Tile**, **Offline NLP Meal Parser**, **20-Nutrient RDA Tracker**, **Intermittent Fasting Chronograph**, **11-Site Body Measurement Suite**, and a **PIN-Locked Local Progress Photo Vault**.
 
-Engineered in a stark, high-precision **Obsidian Monochromatic** aesthetic (`#000000` / `#09090B` / `#FAFAFA`) with **100% Font Awesome iconography**, 60fps custom-painted gauges, tabular rolling numerals, and automated **GitHub Actions Cloud APK CI/CD**.
+Every calculation, sensor baseline, meal log, physique photo, and adaptive check-in stays on your device inside a WAL-mode **SQLite (Drift)** database — with zero accounts, zero subscriptions, and zero telemetry.
 
 ---
 
-## Direct Download (Android APK)
+## Why NutroFactor?
 
-Every commit to `main` and every version tag (`v*`) is automatically analyzed, tested, compiled, and published directly from GitHub's cloud runners via [`.github/workflows/build_apk.yml`](.github/workflows/build_apk.yml).
+| Traditional Trackers | NutroFactor |
+| :--- | :--- |
+| Static BMR calculators that never learn from real intake vs. weight trends | **Closed-loop Adaptive TDEE Solver** updating weekly from logged intake & EWMA trend weight |
+| Cloud accounts, paywalled macros, subscription nags, ad SDKs | **100% Free, Offline-First & MIT Licensed** — all features unlocked on Day 1 |
+| Pedometer resets on reboot or drops steps when app closes | **Always-Active Foreground Kotlin Step Engine** fusing hardware counter, step detector & accelerometer cadence |
+| Single-day logging friction | **Batch timeline copy/move**, **624 bundled foods**, **Offline NLP parser**, **Macro portion solvers**, and **QR recipe sharing** |
+| Adult-only age gates (`16+`) | **Inclusive `8–110` year support** with youth stature/weight bounds (`100 cm+`, `20 kg+`) & pediatric floor scaling |
 
-### Option 1: GitHub Releases (Recommended)
-Download ready-to-install release APKs directly from the Releases page:
+---
 
-> **[Download from GitHub Releases](https://github.com/taezeem14/NutroFactor/releases)**
+## Download (Android APK)
 
-### Option 2: GitHub Actions Build Artifacts (Latest `main` & PR Builds)
-Grab the freshest cloud-compiled APK bundle (`NutroFactor-Android-APKs-<run_number>`) from any passing workflow run:
+Every push to `main` and every `v*` tag is analyzed, unit/widget tested, signed with NutroFactor's persistent release certificate (enabling seamless in-place updates), and published via [`.github/workflows/build_apk.yml`](.github/workflows/build_apk.yml).
 
-> **[Browse GitHub Actions Artifacts](https://github.com/taezeem14/NutroFactor/actions)**
+### Install Directly
 
-### Choosing the Right APK
+- **Recommended (Stable Release Builds):** **[GitHub Releases — Latest APK](https://github.com/taezeem14/NutroFactor/releases/latest)**
+- **Development Artifacts (`main` / PR runs):** **[GitHub Actions Workflow Runs](https://github.com/taezeem14/NutroFactor/actions/workflows/build_apk.yml)**
 
-| APK File | Target Devices | Notes |
+### Choosing the Right ABI Build
+
+| APK Artifact | Target Devices | Notes |
 | :--- | :--- | :--- |
-| **`NutroFactor-arm64-v8a-release.apk`** | **Modern 64-bit Android smartphones (Recommended)** | Smallest download & optimal native performance for virtually all phones made since 2017. |
-| **`NutroFactor-universal-release.apk`** | **All Android devices (Universal Fallback)** | Bundles every ABI into one package if you are unsure of your device CPU architecture. |
-| `NutroFactor-armeabi-v7a-release.apk` | Older 32-bit ARM Android phones | Legacy 32-bit ARMv7 devices. |
-| `NutroFactor-x86_64-release.apk` | Android emulators & x86_64 tablets/Chromebooks | Native 64-bit x86 builds. |
+| **`NutroFactor-arm64-v8a-release.apk`** | **Modern 64-bit Android smartphones (Recommended)** | Smallest package & native 64-bit performance for virtually all Android devices since 2017. |
+| **`NutroFactor-universal-release.apk`** | **All Android devices (Fallback)** | Fat APK bundling every CPU architecture when device ABI is unknown. |
+| `NutroFactor-armeabi-v7a-release.apk` | Legacy 32-bit ARM devices | Older 32-bit ARMv7 phones & tablets. |
+| `NutroFactor-x86_64-release.apk` | Android emulators & `x86_64` devices | Native 64-bit x86 builds (built in CI ABI splits). |
 
-### Installation Steps (Android 7.0+ / API 24+)
-1. Download **`NutroFactor-arm64-v8a-release.apk`** (or **`NutroFactor-universal-release.apk`**) on your Android device.
-2. Open the downloaded `.apk` from your Files app or browser downloads.
-3. If prompted, enable **Install unknown apps** for your browser or file manager in Android Settings.
-4. Tap **Install** and launch **NutroFactor** — no account creation, sign-in, or internet connection required.
+<details>
+<summary><strong>Installation Instructions (Android 7.0+ / API 24+)</strong></summary>
 
----
+1. Download **`NutroFactor-arm64-v8a-release.apk`** (or `universal` as fallback) on your Android device.
+2. Open the `.apk` file from your browser downloads or Android Files app.
+3. If prompted, grant **Install unknown apps** permission for your browser/file manager.
+4. Tap **Install** and launch **NutroFactor** — no sign-in or network connection required.
 
-## Feature Showcase
-
-### Adaptive TDEE & EWMA Trend Weight Engine
-- **True Metabolic Feedback Loop:** Continuously recalculates your real Total Daily Energy Expenditure (TDEE) from your logged caloric intake and trend-weight trajectory rather than relying on static textbook calculators.
-- **Noise-Free Scale Tracking:** Gap-interpolated Exponentially Weighted Moving Average (EWMA) smooths daily water, glycogen, and sodium fluctuations without breaking when you miss weigh-in days.
-- **Confidence Scoring (`0–100%`):** Surfaces logging completeness and weigh-in consistency alongside every expenditure estimate, while automatically ignoring partial/unlogged nutrition days (`<40%` of target).
-
-### 24-Hour Timeline Food Logger
-- **Chronological Precision:** Expandable `06:00`–`23:00` hourly meal timeline with collapsed empty slots for rapid visual scanning.
-- **Zero-Friction Batch Actions:** Multi-select food entries to **Copy to Today**, **Copy to Tomorrow**, **Move Hour**, **Save as Recipe**, or **Delete**, plus a one-tap **"Copy Yesterday's Meals"** shortcut on empty days.
-- **Quick Macro Keypad & Recipe Builder:** Direct Calorie/Protein/Carbs/Fat quick-add entry and a multi-ingredient Custom Recipe Builder with total cooked yield weight scaling.
-
-### 520+ Offline Foods, OpenFoodFacts v2, Barcode Scanner & Offline NLP Parser
-- **520+ Bundled Whole Foods:** Pre-seeded local SQLite catalog (`assets/data/staple_foods_500.json`) spanning global and regional staples (chicken breast, eggs, paneer, tofu, basmati/brown rice, chapati/roti, oats, whey isolate, Greek yogurt, dal, salmon, nuts, fruits, oils) with full macro and micronutrient profiles.
-- **OpenFoodFacts v2 Live API + Auto-Caching:** Instant barcode lookup and keyword search against the open-source OpenFoodFacts v2 database; every searched or scanned item is automatically cached into your local Drift database for permanent offline reuse.
-- **ML Kit / Camera Barcode Scanner (`mobile_scanner`):** Fullscreen obsidian viewfinder with monochromatic corner brackets, animated scanline, hardware torch toggle, haptic confirmation, and immediate portion sheet.
-- **Deterministic Offline Natural-Language Meal Parser:** Type or paste multi-item meals such as `"200g grilled chicken breast, 150g cooked white rice, 2 whole eggs, 1 tbsp olive oil"`. Parses quantities, converts units (`g`, `kg`, `oz`, `lb`, `ml`, `cup`, `tbsp`, `tsp`, `scoop`, `slice`, `piece`), fuzzy-matches local foods, and logs the complete meal in one tap — 100% offline with zero LLM API keys.
-
-### Hardware Step Counter
-- **Battery-Efficient Hardware Sensor (`pedometer`):** Reads Android's native step counter stream directly.
-- **Reboot & Midnight-Rollover Safe:** Persists `lastHardwareBootReading` and daily baselines across `SharedPreferences` and SQLite `StepLogs` so phone restarts or midnight rollovers never wipe or double-count steps.
-- **Manual Step Quick-Adds & Telemetry:** One-tap `+500`, `+1,000`, `+2,500`, and `+5,000` step additions for treadmill or phone-free walks, alongside live distance (`km`/`mi`), active minutes, and estimated step calorie burn.
-
-### Smart Hydration & Wake-Window Reminders
-- **Dynamic Activity-Adjusted Hydration Target:** Automatically adapts your daily fluid goal from your body weight and daily step volume, or locks to a custom `1,500–6,000 ml` target.
-- **Effective Hydration Multipliers:** Quick-log chips (`250 ml Glass`, `500 ml Bottle`, `750 ml Shaker`, `330 ml Electrolytes`, `Custom`) track beverage types (`water`, `electrolytes`, `tea`, `coffee`) with animated dual-sine-wave liquid fill visualization.
-- **Exact Wake-Window Notifications:** Schedules exact interval reminders (`45`, `60`, `90`, or `120` min) strictly inside your configured wake window (e.g., `07:30–23:00`), survives device reboots via `BOOT_COMPLETED`, and automatically cancels remaining alerts once you hit `100%` of your daily target.
-
-### Intermittent Fasting Metabolic Stage Timer
-- **Flexible Protocols:** Built-in `14:10`, `16:8`, `18:6`, `20:4`, `OMAD (23:1)`, and `Custom` fasting windows with elapsed/remaining live countdowns and full session history.
-- **Physiological Stage Progression:** Real-time phase indicators tracking **Anabolic (`0–4h`)** → **Catabolic (`4–12h`)** → **Fat Burning (`12–16h`)** → **Ketosis & Autophagy (`16h+`)**.
-
-### 20-Micronutrient RDA Engine
-- Tracks daily intake against Recommended Dietary Allowances across key micronutrients and electrolytes: **Fiber, Sugar, Saturated Fat, Sodium, Potassium, Magnesium, Calcium, Iron, Zinc, Vitamin A, Vitamin C, Vitamin D, Vitamin B12**, and supporting micronutrients computed per food entry.
-
-### 8-Site US Navy Body Fat % & PIN-Locked Local Photo Vault
-- **8-Site Circumference Log:** Tracks `Neck`, `Chest`, `Waist`, `Hips`, `Left/Right Arm`, and `Left/Right Thigh` over time with automatic **US Navy Body Fat %** calculation.
-- **Private On-Device Photo Vault:** Captures or imports Front, Side, and Back physique check-ins into app-private storage (`getApplicationDocumentsDirectory()/vault/`), shielded by an optional **SHA-256 hashed 4-digit PIN** stored in `flutter_secure_storage`, complete with an interactive before/after split-screen comparison slider.
-
-### Collaborative Weekly Check-Ins, Habit Strip & 6-Chart Analytics Suite
-- **Three Coaching Modes:** `Coached` (full adaptive updates), `Collaborative` (interactive day-by-day calorie shifting — e.g., lighter Mon–Thu and higher Fri–Sun — locked mathematically to your exact 7-day budget), and `Manual`.
-- **Interactive Weekly Check-In Wizard:** MacroFactor-style weekly review summarizing TDEE shift, trend weight velocity, adherence confidence, and proposed macro adjustments before applying.
-- **Daily Biofeedback & Supplement Strip:** One-tap logging for Creatine, Electrolytes, Multivitamin, Omega-3, Sleep hours, and 1–5 Hunger, Energy, and Stress ratings.
-- **Interactive `fl_chart` Analytics Suite:** 6 precision monochromatic charts (Dynamic TDEE with confidence band, Raw Scale Scatter vs. EWMA Trend Spline, Daily Calorie/Macro Stacked Bars vs. Target, Daily Steps vs. Goal, Daily Hydration vs. Goal, and Weight Velocity) plus a **High-Contrast Accessibility Toggle**.
+</details>
 
 ---
 
-## Mathematical Architecture
+## Core Capabilities
 
-Every metabolic, anthropometric, and wellness calculation runs deterministically on-device inside pure Dart engines (`lib/features/expenditure/tdee_engine.dart`, `lib/features/expenditure/macro_allocator.dart`, and wellness utilities).
+### 1. Adaptive Expenditure, Coaching & Goal Forecasting
+- **Closed-Loop Adaptive TDEE Solver:** Continuously infers true maintenance expenditure from trailing 14-day (with 21-day sparse-data fallback) energy intake and smoothed EWMA mass deltas, surfacing a `0–100%` data-confidence score.
+- **Gap-Interpolated EWMA Trend Weight:** Eliminates daily glycogen, sodium, and hydration noise while handling multi-day weigh-in gaps seamlessly without lagging.
+- **Goal Weight Trajectory Forecaster & Adherence Scorecard:** Projects goal-weight arrival ETA, flags goal-vs-rate misalignment, and grades 7-day logging & expenditure output inside `StrategyScreen`.
+- **Day Log Status Awareness:** Mark any day as `Tracked`, `Fasted Day` (validly included at `0 kcal` in expenditure math), or `Exclude from TDEE` (travel/unlogged days excluded from TDEE regression without penalty).
+- **Three Coaching Modes:** Switch between **Coached**, **Collaborative** (day-by-day calorie shifting locked mathematically to an exact 7-day budget), and **Manual**, with interactive **Weekly Check-In** proposals.
+- **Inclusive Onboarding & Profile Bounds:** Supports ages **`8–110`** years, height **`100–235 cm`**, and weight **`20–250 kg`** with responsive tap-to-edit inputs and scaled pediatric safety floors (`age < 16`).
 
-### 1. Cold-Start Basal Metabolic Rate (Day 1 Baseline)
+### 2. Offline Nutrition Timeline, Solvers & QR Sharing
+- **24-Hour Chronological Timeline:** Expandable `06:00–23:00` meal slots with per-day **Daily Food Notes**, empty-day **"Copy Yesterday"** / **"Copy Any Date"** shortcuts, and multi-select batch Copy/Move/Recipe conversion.
+- **624 Bundled Whole Foods + OpenFoodFacts v2 Cache:** Pre-seeded local SQLite catalog (`assets/data/staple_foods_500.json`) spanning global and South Asian staples with full macro and 20-nutrient profiles. Live OpenFoodFacts v2 searches & scanned barcodes automatically cache locally for permanent offline reuse.
+- **Deterministic Offline NLP Meal Parser:** Parses natural phrases locally (`"200g chicken breast, 150g cooked basmati rice, 2 whole eggs, 1 tbsp olive oil"`) across units (`g`, `kg`, `oz`, `lb`, `ml`, `cup`, `tbsp`, `tsp`, `scoop`, `slice`, `piece`) with zero external LLM calls.
+- **`Fill Remaining` & `Fit Remaining` Portion Solvers:** Automatically solve gram quantities for single items or recipes to match remaining daily calories or protein/carbs/fat headroom, plus **Explode Recipe to Ingredients**.
+- **QR Code & Compact Recipe/Meal Sharing (`NFREC1:`):** Export and import recipes or logged meals offline via camera-scannable QR codes, compact Base64/ZLib `NFREC1:` share strings, or formatted JSON snippets.
+- **20-Nutrient RDA Engine & Contributors Explorer:** Tracks daily targets for Fiber, Sugar, Saturated Fat, Sodium, Potassium, Magnesium, Calcium, Iron, Zinc, Vitamins A/C/D/B12, and drill-down top food contributors per nutrient.
 
-When a user first completes onboarding without prior intake/weight history, Day 1 Expenditure is initialized using the best available BMR model:
+### 3. Modular Dashboard & 7-Chart Analytics Suite
+- **Customizable Studio Dashboard:** Reorder or toggle 8 dashboard modules (`Primary Focus` 7-day Nutrition & Energy Balance carousel, `Insights & Analytics` 2×2 mini-sparklines, `Pinned Nutrients`, Concentric `Macro Rings`, `Expenditure`, `Steps`, `Hydration`, and `Daily Habits`).
+- **7 Interactive `fl_chart` Visualizations (`AnalyticsScreen`):**
+  1. **Expenditure Trend** (TDEE line with confidence ribbon & check-in markers)
+  2. **Weight Trend** (EWMA spline + raw scale scatter nodes)
+  3. **Energy Balance** (Daily caloric intake vs. expenditure bars)
+  4. **Macro Breakdown** (Stacked `% P / C / F` timeline rows)
+  5. **Step Velocity** (Daily step counts vs. target line)
+  6. **Hydration Consistency** (Effective fluid intake vs. goal)
+  7. **Weight Velocity** (Weekly rate of change vs. target rate)
+- **Flexible Aggregations & Weekly Recap:** Filter across **`1W / 1M / 3M / 6M / 1Y / All`**, toggle **`D / W / M` Chart Averaging** (Daily, Weekly, Monthly buckets), and review holistic summaries in **Weekly Recap**.
 
-- **Katch-McArdle BMR** (used when Body Fat % is known, accounting directly for lean body mass):
+### 4. Native Android Step Engine, Home Widget & Quick Tile
+- **Always-Active Foreground Step Service (`StepTrackerForegroundService.kt`):** Runs reliably in background via a low-priority `FOREGROUND_SERVICE_HEALTH` notification, surviving screen-off doze and restoring cleanly on boot (`StepBootReceiver.kt`).
+- **3-Source Sensor Fusion:** Fuses `TYPE_STEP_COUNTER` (hardware odometer baseline + reboot recovery) and `TYPE_STEP_DETECTOR` with a custom 3-stride rhythmic **`TYPE_ACCELEROMETER`** cadence lock (de-duplicated against hardware steps).
+- **Tunable Accuracy:** Choose between **`Strict`**, **`Balanced`**, and **`High`** cadence sensitivity, set a custom stride length (`cm`/`in`) or auto height-derived stride, and add manual treadmill steps (`+500` to `+5,000`).
+- **Home-Screen Widget & Quick Settings `+250ml` Tile:** Glanceable Android widget (`NutroHomeWidgetProvider.kt`) displaying remaining `kcal`, `P/C/F`, steps, and hydration — plus one-tap **`+250 ml`** water logging from either the Home Widget or Android Quick Settings tile (`NutroQuickWaterTileService.kt`), synchronized atomically into Drift SQLite.
+
+### 5. Hydration, Fasting, 11-Site Measurements & Vault
+- **Smart Wake-Window Hydration:** Dynamic body-mass + step-scaled targets (`1,500–6,000 ml`), beverage retention factors (`water`, `electrolytes`, `tea`, `coffee`), animated dual-sine wave liquid fill gauge, and exact boot-resilient notifications limited strictly to your wake window.
+- **Intermittent Fasting Chronograph:** Supports `14:10`, `16:8`, `18:6`, `20:4`, `OMAD (23:1)`, and `Custom` windows with live stage progression (`Anabolic` → `Catabolic` → `Fat Burning` → `Ketosis & Autophagy`).
+- **11-Site Body Measurements & Comparison:** Grouped `Upper Body` (`Neck`, `Shoulders`, `Chest`, `Waist`, `Hips`), `Arms` (`Left/Right Arm`, `Forearm`), and `Legs` (`Left/Right Thigh`, `Calf`) comparison views with automatic **US Navy Body Fat %**.
+- **PIN-Locked Local Progress Photo Vault:** Front/Side/Back physique check-ins stored solely inside app-private `vault/`, protected by a local SHA-256 4-digit PIN in `flutter_secure_storage` and rendered with an interactive split-screen comparison slider.
+
+---
+
+## Studio Design System
+
+NutroFactor pairs a clean **Obsidian / Alabaster Studio aesthetic** with bundled offline typography (`PlusJakartaSans` for crisp UI hierarchy and `JetBrainsMono` with `FontFeature.tabularFigures()` for jitter-free rolling metrics), `100%` **Font Awesome** iconography (`FaIcon`), `FadeForwards` page transitions, `TickerMode`-gated off-screen tabs, and `RepaintBoundary`-isolated 60/120fps canvas gauges.
+
+| Layer / Token | Hex | Role |
+| :--- | :--- | :--- |
+| **Canvas / Surface / Card / Elevated** *(Dark)* | `#000000` / `#09090B` / `#121216` / `#1A1A20` | Obsidian structural hierarchy with `1px` `#23232A` hairline borders |
+| **Canvas / Surface / Card / Elevated** *(Light)* | `#FFFFFF` / `#FAFAFA` / `#F4F4F5` / `#FFFFFF` | Daylight high-legibility monochrome mode |
+| **Expenditure / Steps (`Coral`)** | `#E8734A` | TDEE trend curve, confidence ribbon & step velocity |
+| **Weight Trend (`Violet`)** | `#8B7CF6` | EWMA trend spline & goal weight trajectory |
+| **Protein / Balance (`Cobalt`)** | `#5B8DEF` | Protein progress rings, energy balance & pinned nutrients |
+| **Carbs / Habits (`Emerald`)** | `#34D399` | Carbohydrate targets & daily habit heatmap |
+| **Fat / Fasting (`Amber`)** | `#EAB308` | Dietary fat targets & intermittent fasting chronograph |
+| **Hydration / Micros (`Cyan`)** | `#38BDF8` | Dual-sine wave hydration gauge & micronutrient RDAs |
+
+Toggle between **MacroFactor Studio Colors**, **Pure Monochrome** (collapses all data-viz accents cleanly to calibrated grayscale luminance shades), **Dark / Light Theme**, and **High-Contrast Mode** directly in **Settings**.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Android ["Android Native Layer (Kotlin)"]
+        Sensors["Hardware Step Counter, Detector & Accelerometer"] --> Service["StepTrackerForegroundService"]
+        Boot["StepBootReceiver"] --> Service
+        Widget["NutroHomeWidgetProvider"]
+        Tile["NutroQuickWaterTileService"]
+    end
+
+    subgraph Storage ["Local Persistence (WAL Mode)"]
+        DB[("Drift SQLite v3 · 11 Tables")]
+        Secure["Android Keystore / SecureStorage"]
+        Vault[("App-Private Photo Vault")]
+    end
+
+    subgraph Domain ["Pure Dart Science & Parsers"]
+        TDEE["TdeeEngine (BMR, EWMA, Solver, Trajectory)"]
+        Macro["MacroAllocator & Weekly Check-In"]
+        NLP["NlpMealParser & Share Codec (NFREC1)"]
+    end
+
+    subgraph UI ["Flutter Studio UI (Riverpod)"]
+        Bridge["PedometerService & HomeWidgetSyncService"]
+        Tabs["5 TickerMode-Gated Tabs + Quick Action Center"]
+    end
+
+    Service -- "EventChannel & MethodChannel" --> Bridge
+    Bridge <--> DB
+    Widget <-- "SharedPreferences & Background Callback" --> DB
+    Tile -- "Quick Water Queue" --> DB
+    DB <--> Domain
+    Domain --> Tabs
+    DB <-- "Reactive StreamProviders" --> Tabs
+    Tabs --> Secure
+    Tabs --> Vault
+```
+
+<details>
+<summary><strong>Repository Layout & Key Modules</strong></summary>
+
+```text
+lib/
+├── main.dart                                  # App bootstrap & Riverpod ProviderScope
+├── app.dart                                   # Lifecycle midnight rollover, TickerMode shell & Quick Action Center
+├── core/
+│   ├── database/
+│   │   ├── app_database.dart                  # Drift v3 schema (11 tables), WAL + busy_timeout & food seeding
+│   │   ├── tables.dart                        # UserProfiles, WeightLogs, ExpenditureLogs, FoodLogs, StepLogs, etc.
+│   │   └── daos/                              # Reactive DAOs (Profile, Nutrition, Expenditure, Wellness, Metrics)
+│   ├── providers/app_providers.dart           # Riverpod reactive streams & NutroActions orchestrator
+│   ├── services/
+│   │   ├── pedometer_service.dart             # Android native step bridge & legacy pedometer fallback
+│   │   ├── home_widget_service.dart           # Home Widget sync & background +250ml water callback
+│   │   ├── notification_service.dart          # Exact wake-window water & check-in notification scheduler
+│   │   ├── recipe_share_service.dart          # QR / NFREC1 ZLib+Base64 / JSON recipe encoder & decoder
+│   │   ├── backup_service.dart                # 11-table JSON backup/restore, CSV export & SHA-256 PIN hash
+│   │   └── haptic_service.dart                # Subtle tactile feedback utilities
+│   ├── theme/                                 # AppColors (Studio + Monochrome), AppTypography, AppTheme
+│   └── widgets/                               # MonoCard, StudioChrome, RollingNumber, MonoBottomSheet, FaBadge
+└── features/
+    ├── onboarding/                            # 6-step biometric setup (ages 8-110) & Goal Weight selector
+    ├── dashboard/                             # Modular dashboard, Macro Rings, Hydration Wave, Steps, Habits, Recap
+    ├── nutrition/                             # 24h Timeline, Search, Barcode Scanner, NLP Parser, Recipes, Micros, Share
+    ├── expenditure/                           # Pure Dart TdeeEngine & MacroAllocator
+    ├── strategy/                              # Goal Trajectory Forecaster, Adherence Scorecard & 7-Day Shifter
+    ├── analytics/                             # 7 fl_chart telemetry views with 1W-All ranges & D/W/M averaging
+    └── wellness/                              # Fasting Chronograph, 11-site Body Metrics, Photo Vault & Settings
+
+android/app/src/main/kotlin/org/nutrofactor/app/
+├── MainActivity.kt                            # Flutter MethodChannel + live EventChannel step stream
+├── StepTrackerForegroundService.kt            # Always-active 3-sensor step fusion foreground service
+├── StepBootReceiver.kt                        # Auto-restart foreground step service after BOOT_COMPLETED
+├── NutroHomeWidgetProvider.kt                 # Native Android Home-Screen Widget with +250ml quick action
+└── NutroQuickWaterTileService.kt              # Android Quick Settings +250ml water tile service
+```
+
+</details>
+
+---
+
+## Mathematical Specification
+
+All metabolic equations execute deterministically inside pure-Dart modules ([`tdee_engine.dart`](lib/features/expenditure/tdee_engine.dart), [`macro_allocator.dart`](lib/features/expenditure/macro_allocator.dart)).
+
+### 1. Cold-Start BMR & Baseline TDEE
+
+- **Katch-McArdle** (active whenever Body Fat `%` is provided):
 
 $$\text{BMR}_{\text{Katch}} = 370 + 21.6 \times \text{Weight}_{\text{kg}} \times \left(1 - \frac{\text{BF\%}}{100}\right)$$
 
-- **Mifflin-St Jeor BMR** (default fallback when Body Fat % is omitted):
+- **Mifflin-St Jeor** (fallback):
 
-$$\text{BMR}_{\text{Mifflin}} = 10 \times \text{Weight}_{\text{kg}} + 6.25 \times \text{Height}_{\text{cm}} - 5 \times \text{Age} + s \quad \text{where } s = \begin{cases} +5 & \text{male} \\ -161 & \text{female} \end{cases}$$
+$$\text{BMR}_{\text{Mifflin}} = 10 \times \text{Weight}_{\text{kg}} + 6.25 \times \text{Height}_{\text{cm}} - 5 \times \text{Age} + s, \quad s = \begin{cases} +5 & \text{male} \\ -161 & \text{female} \end{cases}$$
 
-- **Initial Seeded TDEE:** Multiplied by the user's baseline lifestyle and daily step activity multiplier ($M_{\text{act}} \in [1.35, 1.85]$):
-
-$$\text{TDEE}_{0} = \text{BMR} \times M_{\text{act}}$$
-
----
+- **Initial Expenditure:** $\text{TDEE}_0 = \text{BMR} \times \operatorname{Clamp}(M_{\text{act}},\, 1.2,\, 2.2)$.
 
 ### 2. Gap-Interpolated EWMA Trend Weight
 
-Scale weight fluctuates daily due to water retention, bowel content, sodium, and muscle glycogen. NutroFactor computes an **Exponentially Weighted Moving Average (EWMA)** with smoothing constant:
-
-$$\alpha = \frac{2}{N + 1} = \frac{2}{10 + 1} \approx 0.1818$$
-
-To guarantee that missed scale days never cause artificial lagging or abrupt step jumps, when a weigh-in occurs on day $t$ after a gap of $k \ge 1$ days since the previous weigh-in, NutroFactor applies exact multi-step exponential gap interpolation:
+With $\alpha = \frac{2}{10 + 1} \approx 0.1818$, any missed weigh-in span of $k \ge 1$ days updates cleanly without lag or artificial step spikes:
 
 $$W_{\text{trend}}(t) = W_{\text{trend}}(t - k) + \left(1 - (1 - \alpha)^k\right) \cdot \left(W_{\text{raw}}(t) - W_{\text{trend}}(t - k)\right)$$
 
-For consecutive daily weigh-ins ($k = 1$), this simplifies to the standard EWMA recurrence $W_{\text{trend}}(t) = \alpha \cdot W_{\text{raw}}(t) + (1 - \alpha) \cdot W_{\text{trend}}(t - 1)$.
+### 3. Dynamic Adaptive Expenditure Solver
 
----
+Over a rolling $14\text{-day}$ (or $21\text{-day}$ fallback) window combining valid nutrition logs ($I_d \ge 0.40 \times C_{\text{target}}$ plus user-marked `fasted` days at $0\text{ kcal}$, while omitting `excluded` days):
 
-### 3. Dynamic Expenditure (Adaptive TDEE) Solver
+$$\text{TDEE}_{\text{implied}} = \bar{I}_{D} - \frac{\left(W_{\text{trend}}(t) - W_{\text{trend}}(t - D)\right) \times 7700}{D}$$
 
-Over a rolling $D = 14\text{-day}$ (and $21\text{-day}$ stabilization) lookback window:
+$$\text{TDEE}(t) = (1 - \gamma) \cdot \text{TDEE}(t - 1) + \gamma \cdot \operatorname{Clamp}\!\left(\text{TDEE}_{\text{implied}},\, 1.05 \times \text{BMR},\, 2.60 \times \text{BMR}\right)$$
 
-1. **Valid Intake Filtering:** Only days with logged energy intake $I_d \ge 0.40 \times C_{\text{target}}$ are included in the rolling intake mean $\bar{I}_{14}$. This prevents unlogged days or accidental partial entries from artificially depressing TDEE.
-2. **Trend Mass Change:** Compute smoothed tissue mass delta across the window:
+where $\gamma = 0.15 \times c$ scales with logging completeness $c \in [0, 1]$.
 
-$$\Delta W_{\text{trend}} = W_{\text{trend}}(t) - W_{\text{trend}}(t - 14)$$
+### 4. Macro Allocator & Collaborative Weekly Invariant
 
-3. **Raw Implied Expenditure:** Using the standard energy density constant of $7700\text{ kcal/kg}$ of body mass change:
+For target weekly body-weight rate $r\%$ per week:
 
-$$\text{TDEE}_{\text{implied}} = \bar{I}_{14} - \frac{\Delta W_{\text{trend}} \times 7700}{14}$$
+$$C_{\text{target}} = \max\!\left(\text{Floor},\; \operatorname{Round}\!\left(\text{TDEE}(t) + \frac{W_{\text{trend}} \times (r / 100) \times 7700}{7}\right)\right)$$
 
-4. **Confidence-Weighted EMA Stabilization:** Let $c \in [0, 1]$ denote the logging completeness ratio across the window, giving update gain $\gamma = 0.15 \times c$. Implied TDEE is physiologically bounded to prevent extreme outlier corruption:
-
-$$\text{TDEE}(t) = (1 - \gamma) \cdot \text{TDEE}(t - 1) + \gamma \cdot \operatorname{Clamp}\!\left(\text{TDEE}_{\text{implied}},\; 1.05 \times \text{BMR},\; 2.60 \times \text{BMR}\right)$$
-
-5. **Confidence Score (`0–100%`):** Derived jointly from the fraction of valid logged nutrition days and weigh-in frequency over the trailing 14-day window, visibly displayed on the Expenditure card and Weekly Check-In wizard.
-
----
-
-### 4. Smart Calorie & Collaborative Macro Allocator
-
-Given goal weekly weight-change rate $r\%$ of current trend weight ($r < 0$ for fat loss, $r = 0$ for maintenance, $r > 0$ for lean gain):
-
-- **Daily Caloric Delta & Safety-Floored Target:**
-
-$$\Delta \text{Kcal}_{\text{daily}} = \frac{W_{\text{trend}} \times (r / 100) \times 7700}{7}$$
-
-$$C_{\text{target}} = \max\!\left(\text{SafetyFloor},\; \operatorname{Round}\!\left(\text{TDEE}(t) + \Delta \text{Kcal}_{\text{daily}}\right)\right)$$
-
-where default $\text{SafetyFloor} = 1500\text{ kcal}$ (male) or $1200\text{ kcal}$ (female), user-overridable in Strategy settings.
-
-- **Protein Target ($4\text{ kcal/g}$):**
-
-$$P_{\text{g}} = \operatorname{Round}\!\left(W_{\text{trend}} \times \text{proteinPerKg}\right)$$
-
-- **Essential Fat Floor ($9\text{ kcal/g}$) & Carb/Fat Preset Splits ($4\text{ kcal/g}$ carbs):**
-  All presets enforce a physiological essential fat floor of $F_{\min} = \operatorname{Round}(0.5 \times W_{\text{trend}})$ grams:
-
-| Macro Preset | Protein | Remaining Calorie Split (Fat / Carbs) |
-| :--- | :--- | :--- |
-| **Balanced** | User `proteinPerKg` (default `2.0 g/kg`) | `35%` Fat / `65%` Carbs |
-| **High Protein** | `2.4 g/kg` | `30%` Fat / `70%` Carbs |
-| **Low Carb** | User `proteinPerKg` | `55%` Fat / `45%` Carbs |
-| **Keto** | User `proteinPerKg` | Carbs capped at `30 g`, remaining energy to Fat |
-
-- **Collaborative 7-Day Shifting Invariant:**
-  Each day $d \in \{1, \dots, 7\}$ carries a multiplier $m_d$ constrained so the weekly total energy remains exact:
+Default adult safety floors are $1500\text{ kcal}$ (male) / $1200\text{ kcal}$ (female), scaling safely for youth (`age < 16`) via $\min(\text{AdultFloor},\, \max(950,\, \operatorname{Round}(0.88 \times \text{TDEE})))$. Collaborative weekday shifting strictly enforces:
 
 $$\sum_{d=1}^{7} m_d = 7.0 \implies \sum_{d=1}^{7} \left(C_{\text{target}} \times m_d\right) = 7 \cdot C_{\text{target}}$$
 
----
+### 5. US Navy Body Fat %, Hydration & Step Energy
 
-### 5. US Navy Body Fat % & Wellness Equations
-
-- **US Navy Body Fat % (all circumferences and height in centimeters):**
-  - **Male:**
-
-$$\text{BF\%}_{\text{male}} = \frac{495}{1.0324 - 0.19077 \log_{10}(\text{waist} - \text{neck}) + 0.15456 \log_{10}(\text{height})} - 450$$
-
-  - **Female:**
-
-$$\text{BF\%}_{\text{female}} = \frac{495}{1.29579 - 0.35004 \log_{10}(\text{waist} + \text{hips} - \text{neck}) + 0.22100 \log_{10}(\text{height})} - 450$$
-
-- **Dynamic Daily Hydration Target:**
-
-$$\text{WaterGoal}_{\text{ml}} = 35 \times \text{Weight}_{\text{kg}} + \frac{\text{Steps}}{1000} \times 50$$
-
-- **Estimated Step Energy Expenditure:**
-
-$$\text{StepBurn}_{\text{kcal}} = \text{Steps} \times \text{Weight}_{\text{kg}} \times 0.00057$$
+- **Male BF%:** $\frac{495}{1.0324 - 0.19077 \log_{10}(\text{waist} - \text{neck}) + 0.15456 \log_{10}(\text{height})} - 450$ *(cm)*
+- **Female BF%:** $\frac{495}{1.29579 - 0.35004 \log_{10}(\text{waist} + \text{hips} - \text{neck}) + 0.22100 \log_{10}(\text{height})} - 450$ *(cm)*
+- **Dynamic Hydration Goal:** $\text{Clamp}\!\left(\operatorname{Round}\!\left(35 \times \text{Weight}_{\text{kg}} + \frac{\text{Steps}}{1000} \times 50\right),\, 1500,\, 6000\right)\text{ ml}$
+- **Step Burn Estimate:** $\text{Steps} \times \text{Weight}_{\text{kg}} \times 0.00057\text{ kcal}$
 
 ---
 
-## Privacy Manifesto
+## Privacy & Data Sovereignty
 
-Your body weight, nutrition logs, measurements, and physique photos are deeply personal biometric records. **NutroFactor is built on an uncompromising local-first privacy contract:**
+- **Zero Telemetry / Zero Accounts:** No login flows, no analytics trackers, no Crashlytics, and zero external profile sync.
+- **SQLite WAL Persistence:** All 11 tables persist locally on device with `PRAGMA journal_mode = WAL` and `busy_timeout = 5000` so background widget taps never lock out foreground writes.
+- **Opt-In Network Only:** Network calls happen *exclusively* when you scan a barcode or query OpenFoodFacts v2, and fetched foods cache locally for permanent offline access.
+- **Full Portability:** Export/restore all 11 database tables as portable **JSON**, export **CSV** nutrition/metric logs, or share single recipes via offline **QR / `NFREC1:` codes**.
 
-- **100% On-Device SQLite Storage:** Every table — profiles, meals, weights, TDEE history, steps, water, fasting logs, measurements, and daily habits — is stored strictly locally on your device via **Drift (SQLite)**.
-- **Zero Accounts & Zero Paywalls:** No email sign-ups, no passwords, no subscriptions, no locked "Pro" tiers, and no server-side profile ever created.
-- **Zero Cloud Telemetry:** No Firebase Analytics, no Crashlytics, no ad networks, no behavioral trackers, and zero silent background uploads.
-- **Transparent Opt-In Network Access:** Network requests are made *only* when you explicitly scan a barcode or query OpenFoodFacts v2 for packaged food nutrition facts — and every result is cached locally so future logs require zero network access.
-- **App-Private PIN-Protected Photo Vault:** Progress photos are written exclusively to app-private storage (`vault/`) and protected by a locally SHA-256 hashed 4-digit PIN inside Android Keystore / `flutter_secure_storage`. Photos never leave your phone.
-- **Complete Data Sovereignty (JSON & CSV):** Export your entire SQLite database as a portable **JSON** archive for device migration or backup, import backups cleanly at any time, or export **CSV** spreadsheets for your own offline analysis.
+<details>
+<summary><strong>Android Permissions Breakdown</strong></summary>
 
-### Android Permissions Transparency
-
-| Permission | Purpose |
+| Permission | Reason |
 | :--- | :--- |
-| `INTERNET` & `ACCESS_NETWORK_STATE` | Opt-in OpenFoodFacts v2 barcode & food keyword search |
-| `CAMERA` | Live barcode scanning & local Progress Photo Vault capture |
-| `ACTIVITY_RECOGNITION` | Hardware step counter sensor stream (`pedometer`) |
-| `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Exact local wake-window hydration reminders & weekly check-in notifications (restored automatically after reboot) |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Opt-in OpenFoodFacts v2 product & barcode search |
+| `CAMERA` | Live ML Kit barcode / recipe QR scanning & app-private Vault photos |
+| `ACTIVITY_RECOGNITION` | Hardware step counter & step detector streams |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_HEALTH`, `WAKE_LOCK` | Always-active background step fusion service & cadence detection |
+| `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Exact wake-window water reminders, weekly check-in reminders, and reboot recovery for step & notification state |
+
+</details>
 
 ---
 
 ## Local Build & Verification
 
 ### Prerequisites
-- Flutter SDK (`stable`, `3.24+`, Dart `>=3.5.0 <4.0.0`)
-- Java 17 (Eclipse Temurin)
-- Android SDK (`compileSdk 35`, `minSdk 24`)
+- **Flutter SDK:** `stable` (`3.41.3` used in CI; Dart `>=3.5.0 <4.0.0`)
+- **Java:** JDK 17 (Eclipse Temurin)
+- **Android SDK:** `compileSdk 35`, `targetSdk 35`, `minSdk 24`
 
-### Build & Test Commands
+### Commands
 
 ```bash
-# 1. Clone the repository
+# 1. Clone and enter repository
 git clone https://github.com/taezeem14/NutroFactor.git
 cd NutroFactor
 
-# 2. Fetch Flutter & Dart dependencies
+# 2. Fetch packages
 flutter pub get
 
-# 3. Generate monochromatic brand assets, adaptive launcher icons & native splash
-dart run tool/generate_brand_assets.dart
-dart run flutter_launcher_icons
-dart run flutter_native_splash:create
-
-# 4. Generate Drift SQLite & Riverpod code
+# 3. Generate Drift database & Riverpod code
 dart run build_runner build --delete-conflicting-outputs
 
-# 5. Verify zero static analysis errors
+# 4. Run static analysis & automated unit + widget tests
 flutter analyze --no-fatal-infos
-
-# 6. Execute unit & widget test suites
 flutter test
 
-# 7. Compile Release APKs (Universal + Split-per-ABI)
+# 5. Build Release APKs (Universal & Split-per-ABI)
 flutter build apk --release
 flutter build apk --release --split-per-abi
 ```
 
-Compiled APKs are written to `build/app/outputs/flutter-apk/`.
+Output APKs are written to `build/app/outputs/flutter-apk/`.
 
 ---
 
-## Contributing & License
+## Contributing, Author & License
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the feature-first architecture guide, Riverpod + Drift conventions, obsidian monochromatic design tokens, 100% Font Awesome iconography law, and pull request checklist.
-
-NutroFactor is released under the **[MIT License](LICENSE)** — Copyright (c) 2026 NutroFactor Contributors.
+- **Author:** **Muhammad Taezeem Tariq** — [@taezeem14](https://github.com/taezeem14)
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture conventions, Studio UI & Font Awesome standards, and PR guidelines.
+- **License:** Released under the **[MIT License](LICENSE)** — Copyright (c) 2026 NutroFactor Contributors.
