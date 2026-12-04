@@ -79,45 +79,48 @@ class _HydrationWaveGaugeState extends State<HydrationWaveGauge>
         duration: const Duration(milliseconds: 560),
         curve: Curves.easeOutCubic,
         builder: (BuildContext context, double animatedLevel, Widget? _) {
-          return AnimatedBuilder(
-            animation: _waveController,
-            builder: (BuildContext context, Widget? child) {
-              return CustomPaint(
-                painter: _HydrationCapsulePainter(
-                  level: animatedLevel,
-                  phase: _waveController.value * math.pi * 2,
-                  surfaceColor: mono.elevated,
-                  borderColor: mono.isHighContrast
-                      ? mono.primary
-                      : (mono.studioColors
-                          ? mono.accentHydration.withValues(alpha: 0.45)
-                          : mono.border),
-                  borderWidth: mono.isHighContrast ? 1.8 : 1.2,
-                  frontWaveColor: frontWaveColor,
-                  backWaveColor: backWaveColor,
-                  crestColor: crestColor,
-                  tickColor: mono.muted.withValues(alpha: 0.55),
-                ),
-                child: child,
-              );
-            },
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: mono.canvas.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: mono.border,
-                    width: mono.borderWidth,
+          return RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _waveController,
+              builder: (BuildContext context, Widget? child) {
+                return CustomPaint(
+                  painter: _HydrationCapsulePainter(
+                    level: animatedLevel,
+                    phase: _waveController.value * math.pi * 2,
+                    surfaceColor: mono.elevated,
+                    borderColor: mono.isHighContrast
+                        ? mono.primary
+                        : (mono.studioColors
+                            ? mono.accentHydration.withValues(alpha: 0.45)
+                            : mono.border),
+                    borderWidth: mono.isHighContrast ? 1.8 : 1.2,
+                    frontWaveColor: frontWaveColor,
+                    backWaveColor: backWaveColor,
+                    crestColor: crestColor,
+                    tickColor: mono.muted.withValues(alpha: 0.55),
                   ),
-                ),
-                child: Text(
-                  '$pct%',
-                  style: AppTypography.monoNumber(
-                    mono.emphasis,
-                    size: 12,
-                    weight: FontWeight.w700,
+                  child: child,
+                );
+              },
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: mono.canvas.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    '$pct%',
+                    style: AppTypography.monoNumber(
+                      mono.emphasis,
+                      size: 12,
+                      weight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

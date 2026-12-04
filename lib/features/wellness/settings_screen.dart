@@ -2195,9 +2195,9 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
     final double? heightDisplay =
         double.tryParse(_heightCtrl.text.trim().replaceAll(',', '.'));
 
-    if (age == null || age < 13 || age > 110) {
+    if (age == null || age < 8 || age > 110) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter an age between 13 and 110.')),
+        const SnackBar(content: Text('Please enter an age between 8 and 110.')),
       );
       return;
     }

@@ -7,6 +7,7 @@ import 'package:nutrofactor/core/services/pedometer_service.dart';
 import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/expenditure/tdee_engine.dart';
+import 'package:nutrofactor/features/onboarding/onboarding_controller.dart';
 import 'package:nutrofactor/features/wellness/fasting_stage.dart';
 
 void main() {
@@ -880,6 +881,69 @@ void main() {
         () => RecipeShareService.decode('NFREC1:not-valid-base64!!!'),
         throwsA(isA<RecipeShareParseException>()),
       );
+    });
+  });
+
+  group('Youth Biometrics & Age Support (8-110)', () {
+    test('OnboardingController supports ages 8, 9, 10 and youth stature/weight',
+        () {
+      final OnboardingController ctrl = OnboardingController();
+      ctrl.setAge(9);
+      ctrl.setHeightCm(132.0);
+      ctrl.setWeightKg(29.0);
+      ctrl.setGoalType('maintain');
+
+      expect(ctrl.state.age, 9);
+      expect(ctrl.state.heightCm, 132.0);
+      expect(ctrl.state.weightKg, 29.0);
+
+      ctrl.setAge(10);
+      expect(ctrl.state.age, 10);
+
+      ctrl.setAge(5);
+      expect(ctrl.state.age, 8);
+
+      ctrl.setHeightCm(90.0);
+      expect(ctrl.state.heightCm, 100.0);
+
+      ctrl.setWeightKg(15.0);
+      expect(ctrl.state.weightKg, 20.0);
+
+      ctrl.setAge(9);
+      ctrl.setHeightCm(132.0);
+      ctrl.setWeightKg(29.0);
+      final MacroTargets youthTargets = ctrl.state.initialTargets;
+      expect(youthTargets.calories, closeTo(ctrl.state.coldStartTdee.round(), 5));
+      expect(youthTargets.floorApplied, isFalse);
+    });
+
+    test('MacroAllocator scales floor responsibly for age < 16 while preserving adult floors',
+        () {
+      final MacroTargets childMaintain = MacroAllocator.allocate(
+        tdeeKcal: 1320,
+        trendWeightKg: 30,
+        sex: 'male',
+        age: 9,
+        goalType: 'maintain',
+        targetWeeklyRatePct: 0.0,
+        macroPreset: 'balanced',
+        proteinPerKg: 1.6,
+      );
+      expect(childMaintain.calories, 1320);
+      expect(childMaintain.floorApplied, isFalse);
+
+      final MacroTargets adultFloored = MacroAllocator.allocate(
+        tdeeKcal: 1400,
+        trendWeightKg: 60,
+        sex: 'male',
+        age: 30,
+        goalType: 'lose',
+        targetWeeklyRatePct: 1.0,
+        macroPreset: 'balanced',
+        proteinPerKg: 2.0,
+      );
+      expect(adultFloored.calories, 1500);
+      expect(adultFloored.floorApplied, isTrue);
     });
   });
 }

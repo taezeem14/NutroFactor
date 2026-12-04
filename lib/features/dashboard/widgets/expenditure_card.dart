@@ -567,10 +567,10 @@ class _WeightLogSheetContentState
 
     final double weightKg =
         UnitFormatter.inputWeightToKg(rawInput, unitSystem);
-    if (weightKg < 25.0 || weightKg > 350.0) {
+    if (weightKg < 20.0 || weightKg > 350.0) {
       setState(
         () => _errorText =
-            'Weight must be between ${UnitFormatter.formatWeight(25, unitSystem, decimals: 0)} and ${UnitFormatter.formatWeight(350, unitSystem, decimals: 0)}.',
+            'Weight must be between ${UnitFormatter.formatWeight(20, unitSystem, decimals: 0)} and ${UnitFormatter.formatWeight(350, unitSystem, decimals: 0)}.',
       );
       return;
     }

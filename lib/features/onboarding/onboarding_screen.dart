@@ -169,15 +169,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 260),
+                      duration: const Duration(milliseconds: 220),
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
+                      layoutBuilder: (
+                        Widget? currentChild,
+                        List<Widget> previousChildren,
+                      ) {
+                        return Stack(
+                          alignment: Alignment.topCenter,
+                          children: <Widget>[
+                            ...previousChildren,
+                            if (currentChild != null) currentChild,
+                          ],
+                        );
+                      },
                       transitionBuilder: (Widget child, Animation<double> anim) {
                         return FadeTransition(
                           opacity: anim,
                           child: SlideTransition(
                             position: Tween<Offset>(
-                              begin: const Offset(0.03, 0),
+                              begin: const Offset(0.025, 0),
                               end: Offset.zero,
                             ).animate(anim),
                             child: child,
@@ -520,7 +532,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Age Stepper & Slider
+        // Age Stepper, Slider & Tap-to-Edit
         MonoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -528,40 +540,68 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'AGE',
-                          style: AppTypography.microLabel(mono.secondary),
-                        ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: RollingNumber(
-                            value: draft.age.toDouble(),
-                            suffix: ' yrs',
-                            useCommas: false,
-                            style: AppTypography.monoNumber(
-                              mono.emphasis,
-                              size: 22,
-                              weight: FontWeight.w700,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => _showAgeInputSheet(
+                        context: context,
+                        draft: draft,
+                        controller: controller,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    'AGE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        AppTypography.microLabel(mono.secondary),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                FaIcon(
+                                  FontAwesomeIcons.penToSquare,
+                                  size: 10,
+                                  color: mono.muted,
+                                ),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: RollingNumber(
+                                value: draft.age.toDouble(),
+                                suffix: ' yrs',
+                                useCommas: false,
+                                duration: const Duration(milliseconds: 220),
+                                style: AppTypography.monoNumber(
+                                  mono.emphasis,
+                                  size: 22,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   _MonoStepperControls(
-                    onDecrement: draft.age > 16
+                    onDecrement: draft.age > 8
                         ? () {
                             HapticService.selection();
                             controller.setAge(draft.age - 1);
                           }
                         : null,
-                    onIncrement: draft.age < 85
+                    onIncrement: draft.age < 100
                         ? () {
                             HapticService.selection();
                             controller.setAge(draft.age + 1);
@@ -572,10 +612,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 8),
               Slider(
-                value: draft.age.clamp(16, 85).toDouble(),
-                min: 16,
-                max: 85,
-                divisions: 69,
+                value: draft.age.clamp(8, 100).toDouble(),
+                min: 8,
+                max: 100,
+                divisions: 92,
                 onChanged: (double v) => controller.setAge(v.round()),
               ),
             ],
@@ -643,7 +683,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   const SizedBox(width: 8),
                   _MonoStepperControls(
-                    onDecrement: draft.heightCm > 130
+                    onDecrement: draft.heightCm > 100
                         ? () {
                             HapticService.selection();
                             final double deltaCm =
@@ -651,7 +691,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             controller.setHeightCm(draft.heightCm - deltaCm);
                           }
                         : null,
-                    onIncrement: draft.heightCm < 220
+                    onIncrement: draft.heightCm < 230
                         ? () {
                             HapticService.selection();
                             final double deltaCm =
@@ -664,10 +704,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 8),
               Slider(
-                value: draft.heightCm.clamp(130.0, 220.0),
-                min: 130.0,
-                max: 220.0,
-                divisions: 90,
+                value: draft.heightCm.clamp(100.0, 230.0),
+                min: 100.0,
+                max: 230.0,
+                divisions: 130,
                 onChanged: (double v) =>
                     controller.setHeightCm(v.roundToDouble()),
               ),
@@ -736,7 +776,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   const SizedBox(width: 8),
                   _MonoStepperControls(
-                    onDecrement: draft.weightKg > 35.5
+                    onDecrement: draft.weightKg > 20.5
                         ? () {
                             HapticService.selection();
                             final double stepKg =
@@ -744,7 +784,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             controller.setWeightKg(draft.weightKg - stepKg);
                           }
                         : null,
-                    onIncrement: draft.weightKg < 199.5
+                    onIncrement: draft.weightKg < 219.5
                         ? () {
                             HapticService.selection();
                             final double stepKg =
@@ -757,10 +797,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 8),
               Slider(
-                value: draft.weightKg.clamp(35.0, 200.0),
-                min: 35.0,
-                max: 200.0,
-                divisions: 330,
+                value: draft.weightKg.clamp(20.0, 220.0),
+                min: 20.0,
+                max: 220.0,
+                divisions: 400,
                 onChanged: (double v) {
                   final double rounded = (v * 2).round() / 2.0;
                   controller.setWeightKg(rounded);
@@ -971,64 +1011,80 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
+  Future<void> _showAgeInputSheet({
+    required BuildContext context,
+    required OnboardingDraft draft,
+    required OnboardingController controller,
+  }) async {
+    await showMonoTextPromptSheet<void>(
+      context: context,
+      title: 'Enter Exact Age',
+      subtitle: 'Ages 8 to 110 years supported for metabolic baselines',
+      initialValue: '${draft.age}',
+      labelText: 'Age (years)',
+      hintText: '9',
+      suffixText: 'yrs',
+      keyboardType: TextInputType.number,
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.digitsOnly,
+      ],
+      confirmLabel: 'Apply Age',
+      onConfirm: (BuildContext sheetContext, String text) async {
+        final int? parsed = int.tryParse(text.trim());
+        if (parsed != null && parsed >= 8 && parsed <= 110) {
+          controller.setAge(parsed);
+          await HapticService.light();
+          if (sheetContext.mounted) {
+            Navigator.of(sheetContext).pop();
+          }
+        } else {
+          ScaffoldMessenger.of(sheetContext).showSnackBar(
+            const SnackBar(
+              content: Text('Please enter an age between 8 and 110.'),
+            ),
+          );
+        }
+      },
+    );
+  }
+
   Future<void> _showHeightInputSheet({
     required BuildContext context,
     required OnboardingDraft draft,
     required OnboardingController controller,
   }) async {
     final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
-    final TextEditingController textCtrl = TextEditingController(
-      text: isImperial
-          ? (draft.heightCm * UnitFormatter.cmToIn).toStringAsFixed(1)
-          : draft.heightCm.toStringAsFixed(0),
-    );
-
-    await showMonoBottomSheet<void>(
+    final String initial = isImperial
+        ? (draft.heightCm * UnitFormatter.cmToIn).toStringAsFixed(1)
+        : draft.heightCm.toStringAsFixed(0);
+    await showMonoTextPromptSheet<void>(
       context: context,
       title: 'Enter Exact Height',
-      subtitle: isImperial ? 'Enter total height in inches' : 'Enter height in cm',
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TextField(
-                controller: textCtrl,
-                autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: isImperial ? 'Height (inches)' : 'Height (cm)',
-                  suffixText: isImperial ? 'in' : 'cm',
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  final double? parsed = double.tryParse(textCtrl.text.trim());
-                  if (parsed != null && parsed > 0) {
-                    final double cm = UnitFormatter.inputLengthToCm(
-                      parsed,
-                      draft.unitSystem,
-                    );
-                    controller.setHeightCm(cm);
-                    HapticService.light();
-                  }
-                  Navigator.of(sheetContext).pop();
-                },
-                child: const Text('Apply Height'),
-              ),
-            ],
-          ),
-        );
+      subtitle:
+          isImperial ? 'Enter total height in inches' : 'Enter height in cm',
+      initialValue: initial,
+      labelText: isImperial ? 'Height (inches)' : 'Height (cm)',
+      suffixText: isImperial ? 'in' : 'cm',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+      ],
+      confirmLabel: 'Apply Height',
+      onConfirm: (BuildContext sheetContext, String text) async {
+        final double? parsed = double.tryParse(text.trim());
+        if (parsed != null && parsed > 0) {
+          final double cm = UnitFormatter.inputLengthToCm(
+            parsed,
+            draft.unitSystem,
+          );
+          controller.setHeightCm(cm);
+          await HapticService.light();
+        }
+        if (sheetContext.mounted) {
+          Navigator.of(sheetContext).pop();
+        }
       },
     );
-    textCtrl.dispose();
   }
 
   Future<void> _showWeightInputSheet({
@@ -1037,58 +1093,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required OnboardingController controller,
   }) async {
     final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
-    final TextEditingController textCtrl = TextEditingController(
-      text: UnitFormatter.displayWeight(draft.weightKg, draft.unitSystem)
-          .toStringAsFixed(1),
-    );
-
-    await showMonoBottomSheet<void>(
+    await showMonoTextPromptSheet<void>(
       context: context,
       title: 'Enter Exact Weight',
       subtitle:
           isImperial ? 'Enter current scale weight in lb' : 'Enter weight in kg',
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TextField(
-                controller: textCtrl,
-                autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: isImperial ? 'Weight (lb)' : 'Weight (kg)',
-                  suffixText: UnitFormatter.weightUnit(draft.unitSystem),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  final double? parsed = double.tryParse(textCtrl.text.trim());
-                  if (parsed != null && parsed > 0) {
-                    final double kg = UnitFormatter.inputWeightToKg(
-                      parsed,
-                      draft.unitSystem,
-                    );
-                    controller.setWeightKg(kg);
-                    HapticService.light();
-                  }
-                  Navigator.of(sheetContext).pop();
-                },
-                child: const Text('Apply Weight'),
-              ),
-            ],
-          ),
-        );
+      initialValue: UnitFormatter.displayWeight(draft.weightKg, draft.unitSystem)
+          .toStringAsFixed(1),
+      labelText: isImperial ? 'Weight (lb)' : 'Weight (kg)',
+      suffixText: UnitFormatter.weightUnit(draft.unitSystem),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+      ],
+      confirmLabel: 'Apply Weight',
+      onConfirm: (BuildContext sheetContext, String text) async {
+        final double? parsed = double.tryParse(text.trim());
+        if (parsed != null && parsed > 0) {
+          final double kg = UnitFormatter.inputWeightToKg(
+            parsed,
+            draft.unitSystem,
+          );
+          controller.setWeightKg(kg);
+          await HapticService.light();
+        }
+        if (sheetContext.mounted) {
+          Navigator.of(sheetContext).pop();
+        }
       },
     );
-    textCtrl.dispose();
   }
 
   // ---------------------------------------------------------------------------
@@ -1328,7 +1361,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   ) {
     final bool hasGoalWeight = _goalWeightKg != null;
     final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
-    final double goalKg = (_goalWeightKg ?? draft.weightKg).clamp(35.0, 200.0);
+    final double goalKg = (_goalWeightKg ?? draft.weightKg).clamp(20.0, 220.0);
     final double deltaKg = goalKg - draft.weightKg;
     final double weeklyDeltaKg = draft.projectedWeeklyWeightDeltaKg;
     final int? etaWeeks = (hasGoalWeight &&
@@ -1394,7 +1427,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         _ => 0.0,
                       };
                       _goalWeightKg = (draft.weightKg + offset)
-                          .clamp(35.0, 200.0)
+                          .clamp(20.0, 220.0)
                           .toDouble();
                     }
                   });
@@ -1470,26 +1503,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(width: 8),
                 _MonoStepperControls(
-                  onDecrement: goalKg > 35.5
+                  onDecrement: goalKg > 20.5
                       ? () {
                           HapticService.selection();
                           final double stepKg =
                               isImperial ? (0.5 / UnitFormatter.kgToLb) : 0.5;
                           setState(() {
                             _goalWeightKg = (goalKg - stepKg)
-                                .clamp(35.0, 200.0)
+                                .clamp(20.0, 220.0)
                                 .toDouble();
                           });
                         }
                       : null,
-                  onIncrement: goalKg < 199.5
+                  onIncrement: goalKg < 219.5
                       ? () {
                           HapticService.selection();
                           final double stepKg =
                               isImperial ? (0.5 / UnitFormatter.kgToLb) : 0.5;
                           setState(() {
                             _goalWeightKg = (goalKg + stepKg)
-                                .clamp(35.0, 200.0)
+                                .clamp(20.0, 220.0)
                                 .toDouble();
                           });
                         }
@@ -1500,9 +1533,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 6),
             Slider(
               value: goalKg,
-              min: 35.0,
-              max: 200.0,
-              divisions: 330,
+              min: 20.0,
+              max: 220.0,
+              divisions: 400,
               activeColor: mono.studioColors
                   ? mono.accentWeightTrend
                   : mono.emphasis,
@@ -1556,59 +1589,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }) async {
     final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
     final double currentGoalKg = _goalWeightKg ?? draft.weightKg;
-    final TextEditingController textCtrl = TextEditingController(
-      text: UnitFormatter.displayWeight(currentGoalKg, draft.unitSystem)
-          .toStringAsFixed(1),
-    );
-
-    await showMonoBottomSheet<void>(
+    await showMonoTextPromptSheet<void>(
       context: context,
       title: 'Enter Goal Weight',
       subtitle:
           isImperial ? 'Enter target weight in lb' : 'Enter target weight in kg',
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TextField(
-                controller: textCtrl,
-                autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                ],
-                decoration: InputDecoration(
-                  labelText:
-                      isImperial ? 'Goal Weight (lb)' : 'Goal Weight (kg)',
-                  suffixText: UnitFormatter.weightUnit(draft.unitSystem),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  final double? parsed = double.tryParse(textCtrl.text.trim());
-                  if (parsed != null && parsed > 0) {
-                    final double kg = UnitFormatter.inputWeightToKg(
-                      parsed,
-                      draft.unitSystem,
-                    ).clamp(35.0, 200.0).toDouble();
-                    setState(() => _goalWeightKg = kg);
-                    HapticService.light();
-                  }
-                  Navigator.of(sheetContext).pop();
-                },
-                child: const Text('Apply Goal Weight'),
-              ),
-            ],
-          ),
-        );
+      initialValue:
+          UnitFormatter.displayWeight(currentGoalKg, draft.unitSystem)
+              .toStringAsFixed(1),
+      labelText: isImperial ? 'Goal Weight (lb)' : 'Goal Weight (kg)',
+      suffixText: UnitFormatter.weightUnit(draft.unitSystem),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+      ],
+      confirmLabel: 'Apply Goal Weight',
+      onConfirm: (BuildContext sheetContext, String text) async {
+        final double? parsed = double.tryParse(text.trim());
+        if (parsed != null && parsed > 0) {
+          final double kg = UnitFormatter.inputWeightToKg(
+            parsed,
+            draft.unitSystem,
+          ).clamp(20.0, 220.0).toDouble();
+          if (mounted) {
+            setState(() => _goalWeightKg = kg);
+          }
+          await HapticService.light();
+        }
+        if (sheetContext.mounted) {
+          Navigator.of(sheetContext).pop();
+        }
       },
     );
-    textCtrl.dispose();
   }
 
   Widget _buildGoalRateSlider(

@@ -38,7 +38,9 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
   }
 
   void _syncTicker(bool hasActiveSession) {
-    if (hasActiveSession && _ticker == null) {
+    final bool tabVisible = TickerMode.valuesOf(context).enabled;
+    final bool shouldTick = hasActiveSession && tabVisible;
+    if (shouldTick && _ticker == null) {
       _now = DateTime.now();
       _ticker = Timer.periodic(const Duration(seconds: 1), (Timer _) {
         if (!mounted) return;
@@ -46,7 +48,7 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
           _now = DateTime.now();
         });
       });
-    } else if (!hasActiveSession && _ticker != null) {
+    } else if (!shouldTick && _ticker != null) {
       _ticker?.cancel();
       _ticker = null;
     }
@@ -388,18 +390,19 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
               child: SizedBox(
                 width: 212,
                 height: 212,
-                child: CustomPaint(
-                  painter: _FastingDialPainter(
-                    progress: dialProgress,
-                    goalExceeded: goalExceeded,
-                    targetHours: targetHours,
-                    trackColor: mono.border,
-                    tickColor: mono.muted.withValues(alpha: 0.45),
-                    activeColor: fastingAccent,
-                    milestoneColor: mono.secondary,
-                    strokeWidth: mono.isHighContrast ? 11.0 : 9.0,
-                  ),
-                  child: Center(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _FastingDialPainter(
+                      progress: dialProgress,
+                      goalExceeded: goalExceeded,
+                      targetHours: targetHours,
+                      trackColor: mono.border,
+                      tickColor: mono.muted.withValues(alpha: 0.45),
+                      activeColor: fastingAccent,
+                      milestoneColor: mono.secondary,
+                      strokeWidth: mono.isHighContrast ? 11.0 : 9.0,
+                    ),
+                    child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
@@ -469,6 +472,7 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
                 ),

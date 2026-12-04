@@ -17,12 +17,24 @@ class RollingNumber extends StatelessWidget {
     this.suffix = '',
     this.useCommas = true,
     this.style,
-    this.duration = const Duration(milliseconds: 520),
+    this.duration = const Duration(milliseconds: 300),
     this.curve = Curves.easeOutCubic,
     this.textAlign,
     this.maxLines = 1,
     this.overflow = TextOverflow.ellipsis,
   }) : assert(decimals >= 0, 'decimals must be non-negative');
+
+  static final Map<int, NumberFormat> _formatCache = <int, NumberFormat>{};
+
+  static NumberFormat _cachedFormatter(int decimals) {
+    return _formatCache.putIfAbsent(
+      decimals,
+      () => NumberFormat(
+        decimals > 0 ? '#,##0.${'0' * decimals}' : '#,##0',
+        'en_US',
+      ),
+    );
+  }
 
   final double value;
   final double? initialValue;
@@ -64,12 +76,8 @@ class RollingNumber extends StatelessWidget {
     final double safeTarget = value.isFinite ? value : 0.0;
     final double safeBegin =
         (initialValue != null && initialValue!.isFinite) ? initialValue! : 0.0;
-    final NumberFormat? formatter = useCommas
-        ? NumberFormat(
-            decimals > 0 ? '#,##0.${'0' * decimals}' : '#,##0',
-            'en_US',
-          )
-        : null;
+    final NumberFormat? formatter =
+        useCommas ? _cachedFormatter(decimals) : null;
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: safeBegin, end: safeTarget),

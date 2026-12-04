@@ -389,6 +389,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
       tdeeKcal: activeTdee,
       trendWeightKg: trendWeightKg,
       sex: profile?.sex ?? 'male',
+      age: profile?.age,
       goalType: _goalType,
       targetWeeklyRatePct: _signedRatePct,
       macroPreset: _macroPreset,
@@ -2822,9 +2823,9 @@ class _GoalWeightEditorSheetState extends State<_GoalWeightEditorSheet> {
       return;
     }
     final double kg = UnitFormatter.inputWeightToKg(parsed, widget.unitSystem);
-    if (kg < 30.0 || kg > 300.0) {
+    if (kg < 20.0 || kg > 300.0) {
       final String unit = UnitFormatter.weightUnit(widget.unitSystem);
-      final double minD = UnitFormatter.displayWeight(30.0, widget.unitSystem);
+      final double minD = UnitFormatter.displayWeight(20.0, widget.unitSystem);
       final double maxD = UnitFormatter.displayWeight(300.0, widget.unitSystem);
       setState(() => _errorText =
           'Goal weight must be between ${minD.round()} and ${maxD.round()} $unit.');

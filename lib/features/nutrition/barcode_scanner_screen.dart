@@ -280,68 +280,30 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
     } catch (_) {}
 
     if (!mounted) return;
-    final TextEditingController codeCtrl = TextEditingController();
-    final String? enteredCode = await showMonoBottomSheet<String?>(
+    final String? enteredCode = await showMonoTextPromptSheet<String?>(
       context: context,
       title: 'Manual Barcode Entry',
       subtitle: 'Enter EAN-13, EAN-8, or UPC product digits',
+      initialValue: '',
+      labelText: 'Barcode Number',
+      hintText: 'e.g., 3017620422003',
+      prefixIcon: FontAwesomeIcons.barcode,
+      inputStyle: AppTypography.monoNumber(
+        context.mono.emphasis,
+        size: 18,
+        weight: FontWeight.w600,
+      ),
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.search,
       maxHeightFactor: 0.48,
-      builder: (BuildContext sheetCtx) {
-        final MonoPalette mono = sheetCtx.mono;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TextField(
-                controller: codeCtrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.search,
-                style: AppTypography.monoNumber(
-                  mono.emphasis,
-                  size: 18,
-                  weight: FontWeight.w600,
-                ),
-                onSubmitted: (String val) {
-                  if (val.trim().isNotEmpty) {
-                    Navigator.of(sheetCtx).pop<String>(val.trim());
-                  }
-                },
-                decoration: InputDecoration(
-                  labelText: 'Barcode Number',
-                  hintText: 'e.g., 3017620422003',
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: FaIcon(
-                      FontAwesomeIcons.barcode,
-                      size: 15,
-                      color: mono.secondary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  final String trimmed = codeCtrl.text.trim();
-                  if (trimmed.isEmpty) return;
-                  Navigator.of(sheetCtx).pop<String>(trimmed);
-                },
-                icon: FaIcon(
-                  FontAwesomeIcons.magnifyingGlass,
-                  size: 13,
-                  color: mono.onEmphasis,
-                ),
-                label: const Text('Look Up Product'),
-              ),
-            ],
-          ),
-        );
+      confirmLabel: 'Look Up Product',
+      confirmIcon: FontAwesomeIcons.magnifyingGlass,
+      onConfirm: (BuildContext sheetCtx, String text) async {
+        final String trimmed = text.trim();
+        if (trimmed.isEmpty) return;
+        Navigator.of(sheetCtx).pop<String>(trimmed);
       },
     );
-    codeCtrl.dispose();
 
     if (!mounted) return;
     if (enteredCode != null && enteredCode.isNotEmpty) {

@@ -162,35 +162,36 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                 child: SizedBox(
                   width: 244,
                   height: 244,
-                  child: TweenAnimationBuilder<_RingProgress>(
-                    tween: _RingProgressTween(
-                      begin: targetProgress,
-                      end: targetProgress,
-                    ),
-                    duration: const Duration(milliseconds: 560),
-                    curve: Curves.easeOutCubic,
-                    builder: (
-                      BuildContext context,
-                      _RingProgress animated,
-                      Widget? child,
-                    ) {
-                      return CustomPaint(
-                        painter: _ConcentricMacroRingsPainter(
-                          progress: animated,
-                          calorieColor: calorieColor,
-                          proteinColor: proteinColor,
-                          carbsColor: carbsColor,
-                          fatColor: fatColor,
-                          trackColor: mono.border.withValues(
-                            alpha: mono.isHighContrast ? 0.65 : 0.85,
+                  child: RepaintBoundary(
+                    child: TweenAnimationBuilder<_RingProgress>(
+                      tween: _RingProgressTween(
+                        begin: targetProgress,
+                        end: targetProgress,
+                      ),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                      builder: (
+                        BuildContext context,
+                        _RingProgress animated,
+                        Widget? child,
+                      ) {
+                        return CustomPaint(
+                          painter: _ConcentricMacroRingsPainter(
+                            progress: animated,
+                            calorieColor: calorieColor,
+                            proteinColor: proteinColor,
+                            carbsColor: carbsColor,
+                            fatColor: fatColor,
+                            trackColor: mono.border.withValues(
+                              alpha: mono.isHighContrast ? 0.65 : 0.85,
+                            ),
+                            isHighContrast: mono.isHighContrast,
+                            isOverCalories: isOverCalories,
                           ),
-                          isHighContrast: mono.isHighContrast,
-                          isOverCalories: isOverCalories,
-                        ),
-                        child: child,
-                      );
-                    },
-                    child: Center(
+                          child: child,
+                        );
+                      },
+                      child: Center(
                       child: SizedBox(
                         width: 124,
                         child: Column(
@@ -254,6 +255,7 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),

@@ -421,73 +421,38 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
 
   Future<void> _openDailyNoteSheet(String dateKey, String currentNote) async {
     HapticService.light();
-    final TextEditingController ctrl = TextEditingController(text: currentNote);
-    await showMonoBottomSheet<void>(
+    await showMonoTextPromptSheet<void>(
       context: context,
       title: 'Daily Nutrition Note',
       subtitle: 'Track context, dining out, hunger cues, or travel notes',
+      initialValue: currentNote,
+      labelText: 'Daily Food Note',
+      hintText: 'e.g., High-carb refeed day, social dinner at 8 PM',
+      textCapitalization: TextCapitalization.sentences,
+      textInputAction: TextInputAction.newline,
+      minLines: 3,
+      maxLines: 5,
       maxHeightFactor: 0.55,
-      builder: (BuildContext sheetCtx) {
-        final MonoPalette mono = sheetCtx.mono;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Daily Food Note',
-                  hintText: 'e.g., High-carb refeed day, social dinner at 8 PM',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: <Widget>[
-                  if (currentNote.trim().isNotEmpty) ...<Widget>[
-                    OutlinedButton(
-                      onPressed: () async {
-                        await ref
-                            .read(nutroActionsProvider)
-                            .setDailyFoodNote(dateKey, '');
-                        HapticService.light();
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                      child: const Text('Clear'),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        await ref
-                            .read(nutroActionsProvider)
-                            .setDailyFoodNote(dateKey, ctrl.text.trim());
-                        HapticService.medium();
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                      icon: FaIcon(
-                        FontAwesomeIcons.check,
-                        size: 13,
-                        color: mono.onEmphasis,
-                      ),
-                      label: const Text('Save Note'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
+      confirmLabel: 'Save Note',
+      confirmIcon: FontAwesomeIcons.check,
+      secondaryLabel: currentNote.trim().isNotEmpty ? 'Clear' : null,
+      onSecondary: currentNote.trim().isNotEmpty
+          ? (BuildContext sheetCtx) async {
+              await ref
+                  .read(nutroActionsProvider)
+                  .setDailyFoodNote(dateKey, '');
+              HapticService.light();
+              if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+            }
+          : null,
+      onConfirm: (BuildContext sheetCtx, String text) async {
+        await ref
+            .read(nutroActionsProvider)
+            .setDailyFoodNote(dateKey, text.trim());
+        HapticService.medium();
+        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
       },
     );
-    ctrl.dispose();
   }
 
   Future<void> _deleteSingleWithUndo(FoodLog log) async {

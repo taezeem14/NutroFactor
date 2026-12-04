@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/haptic_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
@@ -42,6 +43,7 @@ class NutroFactorApp extends ConsumerStatefulWidget {
 class _NutroFactorAppState extends ConsumerState<NutroFactorApp>
     with WidgetsBindingObserver {
   bool _bootstrapped = false;
+  String _lastTodayDateKey = AppDatabase.formatDateKey(DateTime.now());
 
   @override
   void initState() {
@@ -64,9 +66,21 @@ class _NutroFactorAppState extends ConsumerState<NutroFactorApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && widget.enableHardwareBootstrap) {
-      ref.read(nutroActionsProvider).syncBackgroundSteps();
-      ref.read(nutroActionsProvider).drainQuickTileWater();
+    if (state == AppLifecycleState.resumed) {
+      final DateTime now = DateTime.now();
+      final String currentTodayKey = AppDatabase.formatDateKey(now);
+      if (currentTodayKey != _lastTodayDateKey) {
+        if (ref.read(selectedDateKeyProvider) == _lastTodayDateKey) {
+          ref.read(selectedDateProvider.notifier).state =
+              DateTime(now.year, now.month, now.day);
+        }
+        _lastTodayDateKey = currentTodayKey;
+      }
+      if (widget.enableHardwareBootstrap) {
+        ref.read(nutroActionsProvider).syncBackgroundSteps();
+        ref.read(nutroActionsProvider).drainQuickTileWater();
+        ref.read(nutroActionsProvider).syncHomeWidget();
+      }
     }
   }
 
@@ -198,15 +212,40 @@ class NutroShellScreen extends ConsumerStatefulWidget {
   ConsumerState<NutroShellScreen> createState() => _NutroShellScreenState();
 }
 
-class _NutroShellScreenState extends ConsumerState<NutroShellScreen> {
+class _NutroShellScreenState extends ConsumerState<NutroShellScreen>
+    with SingleTickerProviderStateMixin {
   bool _shellBootstrapped = false;
+  late final AnimationController _tabTransitionCtrl;
+  late final Animation<double> _tabFadeAnim;
+  late final Animation<Offset> _tabSlideAnim;
 
   @override
   void initState() {
     super.initState();
+    _tabTransitionCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 165),
+      value: 1.0,
+    );
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: _tabTransitionCtrl,
+      curve: Curves.easeOutCubic,
+    );
+    _tabFadeAnim = Tween<double>(begin: 0.72, end: 1.0).animate(curved);
+    _tabSlideAnim = Tween<Offset>(
+      begin: const Offset(0.0, 0.012),
+      end: Offset.zero,
+    ).animate(curved);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ensureShellHardwareStarted();
     });
+  }
+
+  @override
+  void dispose() {
+    _tabTransitionCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _ensureShellHardwareStarted() async {
@@ -225,7 +264,13 @@ class _NutroShellScreenState extends ConsumerState<NutroShellScreen> {
   @override
   Widget build(BuildContext context) {
     final mono = context.mono;
+    ref.listen<int>(navTabIndexProvider, (int? prev, int next) {
+      if (prev != next && mounted) {
+        _tabTransitionCtrl.forward(from: 0.0);
+      }
+    });
     final activeIndex = ref.watch(navTabIndexProvider);
+    final int clampedIndex = activeIndex.clamp(0, 4);
     final dateKey = ref.watch(selectedDateKeyProvider);
     final currentHour = DateTime.now().hour.clamp(0, 23);
 
@@ -296,9 +341,21 @@ class _NutroShellScreenState extends ConsumerState<NutroShellScreen> {
 
     return Scaffold(
       backgroundColor: mono.canvas,
-      body: IndexedStack(
-        index: activeIndex.clamp(0, screens.length - 1),
-        children: screens,
+      body: FadeTransition(
+        opacity: _tabFadeAnim,
+        child: SlideTransition(
+          position: _tabSlideAnim,
+          child: IndexedStack(
+            index: clampedIndex,
+            children: <Widget>[
+              for (int i = 0; i < screens.length; i++)
+                TickerMode(
+                  enabled: i == clampedIndex,
+                  child: RepaintBoundary(child: screens[i]),
+                ),
+            ],
+          ),
+        ),
       ),
       floatingActionButton: _QuickActionFab(
         key: const ValueKey<String>('quick_action_fab'),
@@ -349,7 +406,9 @@ class _NutroShellScreenState extends ConsumerState<NutroShellScreen> {
 
         void runAfterClose(VoidCallback action) {
           Navigator.of(sheetCtx).pop();
-          action();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) action();
+          });
         }
 
         return SingleChildScrollView(
@@ -634,25 +693,31 @@ class _MonoBottomNavBar extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      AnimatedContainer(
+                      AnimatedScale(
+                        scale: selected ? 1.0 : 0.94,
                         duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? mono.emphasis.withValues(alpha: 0.14)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          border: selected && mono.isHighContrast
-                              ? Border.all(color: mono.emphasis, width: 1.2)
-                              : null,
-                        ),
-                        child: FaIcon(
-                          tab.icon,
-                          size: 17,
-                          color: selected ? mono.emphasis : mono.muted,
+                        curve: Curves.easeOutCubic,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? mono.emphasis.withValues(alpha: 0.14)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: selected && mono.isHighContrast
+                                ? Border.all(color: mono.emphasis, width: 1.2)
+                                : null,
+                          ),
+                          child: FaIcon(
+                            tab.icon,
+                            size: 17,
+                            color: selected ? mono.emphasis : mono.muted,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 3),

@@ -295,15 +295,15 @@ class DashboardScreen extends ConsumerWidget {
                       )
                           .animate()
                           .fadeIn(
-                            duration: const Duration(milliseconds: 240),
-                            delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                            duration: const Duration(milliseconds: 180),
+                            delay: Duration(milliseconds: (i * 18).clamp(0, 90)),
                             curve: Curves.easeOutCubic,
                           )
                           .slideY(
-                            begin: 0.025,
+                            begin: 0.015,
                             end: 0,
-                            duration: const Duration(milliseconds: 240),
-                            delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                            duration: const Duration(milliseconds: 180),
+                            delay: Duration(milliseconds: (i * 18).clamp(0, 90)),
                             curve: Curves.easeOutCubic,
                           ),
                       if (i < visibleModules.length - 1)

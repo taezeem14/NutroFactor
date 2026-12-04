@@ -266,6 +266,7 @@ class HomeWidgetSyncService {
       tdeeKcal: tdee,
       trendWeightKg: trendWeightKg,
       sex: profile?.sex ?? 'male',
+      age: profile?.age,
       goalType: profile?.goalType ?? 'maintain',
       targetWeeklyRatePct: profile?.targetWeeklyRatePct ?? 0.0,
       macroPreset: profile?.macroPreset ?? 'balanced',

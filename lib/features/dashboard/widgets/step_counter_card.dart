@@ -263,46 +263,48 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
               SizedBox(
                 width: 106,
                 height: 106,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: progress, end: progress),
-                  duration: const Duration(milliseconds: 520),
-                  curve: Curves.easeOutCubic,
-                  builder: (
-                    BuildContext context,
-                    double animatedProgress,
-                    Widget? child,
-                  ) {
-                    return CustomPaint(
-                      painter: _StepRingPainter(
-                        progress: animatedProgress,
-                        activeColor: mono.studioColors
-                            ? mono.accentSteps
-                            : mono.emphasis,
-                        trackColor: mono.border,
-                        isHighContrast: mono.isHighContrast,
-                      ),
-                      child: child,
-                    );
-                  },
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          '$pct%',
-                          style: AppTypography.monoNumber(
-                            mono.emphasis,
-                            size: 20,
-                            weight: FontWeight.w700,
+                child: RepaintBoundary(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: progress, end: progress),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (
+                      BuildContext context,
+                      double animatedProgress,
+                      Widget? child,
+                    ) {
+                      return CustomPaint(
+                        painter: _StepRingPainter(
+                          progress: animatedProgress,
+                          activeColor: mono.studioColors
+                              ? mono.accentSteps
+                              : mono.emphasis,
+                          trackColor: mono.border,
+                          isHighContrast: mono.isHighContrast,
+                        ),
+                        child: child,
+                      );
+                    },
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            '$pct%',
+                            style: AppTypography.monoNumber(
+                              mono.emphasis,
+                              size: 20,
+                              weight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'GOAL',
-                          style: AppTypography.microLabel(mono.secondary)
-                              .copyWith(fontSize: 8.5),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            'GOAL',
+                            style: AppTypography.microLabel(mono.secondary)
+                                .copyWith(fontSize: 8.5),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

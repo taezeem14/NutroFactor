@@ -145,6 +145,7 @@ class MacroAllocator {
     required double tdeeKcal,
     required double trendWeightKg,
     required String sex,
+    int? age,
     required String goalType,
     required double targetWeeklyRatePct,
     required String macroPreset,
@@ -166,9 +167,17 @@ class MacroAllocator {
             TdeeEngine.kcalPerKgTissue) /
         7.0;
 
-    final int safetyFloor =
+    final int adultSafetyFloor =
         sex.toLowerCase().trim() == 'female' ? 1200 : 1500;
-    final int effectiveFloor = allowBelowSafetyFloor ? 800 : safetyFloor;
+    // Pediatric/youth profiles (age < 16) have lower natural TDEE; scale floor
+    // gracefully so maintenance & mild goals are not artificially inflated above TDEE.
+    final int youthScaledFloor = (age != null && age < 16)
+        ? math.min(
+            adultSafetyFloor,
+            math.max(950, (tdeeKcal * 0.88).round()),
+          )
+        : adultSafetyFloor;
+    final int effectiveFloor = allowBelowSafetyFloor ? 800 : youthScaledFloor;
     final int rawTarget = (tdeeKcal + dailyDelta).round();
     final bool floorApplied = rawTarget < effectiveFloor;
     final int targetCalories = math.max(effectiveFloor, rawTarget);
@@ -444,6 +453,7 @@ class MacroAllocator {
     required double weeklyWeightDeltaKg,
     required double trendWeightKg,
     required String sex,
+    int? age,
     required String goalType,
     required double targetWeeklyRatePct,
     required String macroPreset,
@@ -456,6 +466,7 @@ class MacroAllocator {
       tdeeKcal: newTdee,
       trendWeightKg: trendWeightKg,
       sex: sex,
+      age: age,
       goalType: goalType,
       targetWeeklyRatePct: targetWeeklyRatePct,
       macroPreset: macroPreset,

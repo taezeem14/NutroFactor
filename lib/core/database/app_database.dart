@@ -232,6 +232,15 @@ LazyDatabase _openConnection() {
     }
     final Directory dbFolder = await getApplicationDocumentsDirectory();
     final File file = File(p.join(dbFolder.path, 'nutrofactor.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: (rawDb) {
+        // WAL + busy_timeout prevent SQLITE_BUSY when Android Home Widget
+        // background isolate and UI isolate touch SQLite concurrently.
+        rawDb.execute('PRAGMA journal_mode = WAL;');
+        rawDb.execute('PRAGMA busy_timeout = 5000;');
+        rawDb.execute('PRAGMA synchronous = NORMAL;');
+      },
+    );
   });
 }

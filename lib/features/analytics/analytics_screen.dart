@@ -335,48 +335,58 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       ),
                     ],
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 220),
-                        delay: const Duration(milliseconds: 20),
+                        duration: const Duration(milliseconds: 160),
+                        delay: const Duration(milliseconds: 15),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 16),
 
                   // 1. Expenditure (TDEE) + Confidence Ribbon
-                  _ExpenditureChartCard(
-                    logsAsc: rangeExpAsc,
-                    buckets: buckets,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
+                  RepaintBoundary(
+                    child: _ExpenditureChartCard(
+                      logsAsc: rangeExpAsc,
+                      buckets: buckets,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 35),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 25),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
                   // 2. Weight Trend (EWMA Spline + Raw Scale Dots)
-                  _WeightTrendChartCard(
-                    weightsAsc: rangeWeightsAsc,
-                    buckets: buckets,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
-                    unitSystem: unitSystem,
+                  RepaintBoundary(
+                    child: _WeightTrendChartCard(
+                      weightsAsc: rangeWeightsAsc,
+                      buckets: buckets,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                      unitSystem: unitSystem,
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 65),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 40),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
                   // 3. Energy Balance (Intake vs Adaptive Expenditure)
-                  _EnergyBalanceChartCard(
-                    foodLogs: rangeFoods,
-                    expLogsAsc: rangeExpAsc,
-                    buckets: buckets,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
-                    fallbackTdee: fallbackTdee,
-                    targetCalories: dayTargets.calories.toDouble(),
+                  RepaintBoundary(
+                    child: _EnergyBalanceChartCard(
+                      foodLogs: rangeFoods,
+                      expLogsAsc: rangeExpAsc,
+                      buckets: buckets,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                      fallbackTdee: fallbackTdee,
+                      targetCalories: dayTargets.calories.toDouble(),
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 95),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 55),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
@@ -387,51 +397,61 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     averagingMode: averagingMode,
                     dateSpanLabel: dateSpanLabel,
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 125),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 65),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
                   // 5. Step Velocity & Burn
-                  _StepCountChartCard(
-                    stepLogs: rangeSteps,
-                    buckets: buckets,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
-                    stepGoal: stepGoal,
+                  RepaintBoundary(
+                    child: _StepCountChartCard(
+                      stepLogs: rangeSteps,
+                      buckets: buckets,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                      stepGoal: stepGoal,
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 155),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 75),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
                   // 6. Hydration Consistency
-                  _HydrationChartCard(
-                    waterLogs: rangeWaters,
-                    buckets: buckets,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
-                    waterGoalMl: safeWaterGoalMl,
-                    unitSystem: unitSystem,
+                  RepaintBoundary(
+                    child: _HydrationChartCard(
+                      waterLogs: rangeWaters,
+                      buckets: buckets,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                      waterGoalMl: safeWaterGoalMl,
+                      unitSystem: unitSystem,
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 185),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 85),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
                   // 7. Weight Velocity (Rate of Change)
-                  _WeightVelocityChartCard(
-                    allWeightsAsc: allWeightsAsc,
-                    buckets: buckets,
-                    startDate: startDate,
-                    endDate: endDate,
-                    averagingMode: averagingMode,
-                    dateSpanLabel: dateSpanLabel,
-                    targetWeeklyRateKg: targetWeeklyRateKg,
-                    unitSystem: unitSystem,
+                  RepaintBoundary(
+                    child: _WeightVelocityChartCard(
+                      allWeightsAsc: allWeightsAsc,
+                      buckets: buckets,
+                      startDate: startDate,
+                      endDate: endDate,
+                      averagingMode: averagingMode,
+                      dateSpanLabel: dateSpanLabel,
+                      targetWeeklyRateKg: targetWeeklyRateKg,
+                      unitSystem: unitSystem,
+                    ),
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 215),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 95),
+                        curve: Curves.easeOutCubic,
                       ),
                   const SizedBox(height: 14),
 
@@ -450,8 +470,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     unitSystem: unitSystem,
                     dateSpanLabel: dateSpanLabel,
                   ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 245),
+                        duration: const Duration(milliseconds: 170),
+                        delay: const Duration(milliseconds: 105),
+                        curve: Curves.easeOutCubic,
                       ),
                 ],
               ),

@@ -104,6 +104,7 @@ class OnboardingDraft {
         tdeeKcal: coldStartTdee,
         trendWeightKg: weightKg,
         sex: sex,
+        age: age,
         goalType: goalType,
         targetWeeklyRatePct: signedWeeklyRatePct,
         macroPreset: macroPreset,
@@ -193,15 +194,15 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
   }
 
   void setAge(int value) {
-    state = state.copyWith(age: value.clamp(14, 95));
+    state = state.copyWith(age: value.clamp(8, 110));
   }
 
   void setHeightCm(double value) {
-    state = state.copyWith(heightCm: value.clamp(120.0, 230.0).toDouble());
+    state = state.copyWith(heightCm: value.clamp(100.0, 235.0).toDouble());
   }
 
   void setWeightKg(double value) {
-    state = state.copyWith(weightKg: value.clamp(35.0, 250.0).toDouble());
+    state = state.copyWith(weightKg: value.clamp(20.0, 250.0).toDouble());
   }
 
   void setBodyFatPct(double? value) {
@@ -428,8 +429,8 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
       UserProfilesCompanion(
         name: Value(draft.name.trim()),
         sex: Value(draft.sex),
-        age: Value(draft.age.clamp(14, 95)),
-        heightCm: Value(draft.heightCm.clamp(120.0, 230.0)),
+        age: Value(draft.age.clamp(8, 110)),
+        heightCm: Value(draft.heightCm.clamp(100.0, 235.0)),
         activityMultiplier: Value(draft.activityMultiplier.clamp(1.2, 2.2)),
         unitSystem: Value(draft.unitSystem),
         goalType: Value(draft.goalType),

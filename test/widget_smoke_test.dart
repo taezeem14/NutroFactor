@@ -703,4 +703,39 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('Onboarding accepts youth age 9 via Age tap-to-edit sheet',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final String todayKey = AppDatabase.formatDateKey(DateTime.now());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _buildOverrides(profile: null, todayKey: todayKey),
+        child: const NutroFactorApp(enableHardwareBootstrap: false),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.scrollUntilVisible(
+      find.text('AGE'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('AGE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Enter Exact Age'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '9');
+    await tester.tap(find.text('Apply Age'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('9 yrs'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
