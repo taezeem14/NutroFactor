@@ -7,12 +7,15 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/haptic_service.dart';
+import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
+import 'package:nutrofactor/features/nutrition/recipe_share_sheet.dart';
 
 /// Mutable ingredient draft used inside [RecipeBuilderScreen].
 class RecipeIngredientDraft {
@@ -247,6 +250,30 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                   fatPer100g: (item['fatPer100g'] as num?)?.toDouble() ?? 0.0,
                   fiberPer100g:
                       (item['fiberPer100g'] as num?)?.toDouble() ?? 0.0,
+                  sugarPer100g:
+                      (item['sugarPer100g'] as num?)?.toDouble() ?? 0.0,
+                  satFatPer100g:
+                      (item['satFatPer100g'] as num?)?.toDouble() ?? 0.0,
+                  sodiumMgPer100g:
+                      (item['sodiumMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  potassiumMgPer100g:
+                      (item['potassiumMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  magnesiumMgPer100g:
+                      (item['magnesiumMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  calciumMgPer100g:
+                      (item['calciumMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  ironMgPer100g:
+                      (item['ironMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  zincMgPer100g:
+                      (item['zincMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  vitAMcgPer100g:
+                      (item['vitAMcgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  vitCMgPer100g:
+                      (item['vitCMgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  vitDMcgPer100g:
+                      (item['vitDMcgPer100g'] as num?)?.toDouble() ?? 0.0,
+                  vitB12McgPer100g:
+                      (item['vitB12McgPer100g'] as num?)?.toDouble() ?? 0.0,
                 ),
               );
             }
@@ -455,6 +482,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
           quantityG: savedItem.defaultServingG,
         );
         await ref.read(nutroActionsProvider).refreshExpenditure();
+        await ref.read(nutroActionsProvider).syncHomeWidget();
       }
 
       HapticService.medium();
@@ -465,6 +493,71 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<void> _shareCurrentRecipe() async {
+    if (_ingredients.isEmpty) {
+      _showToast('Add at least one ingredient before sharing.');
+      return;
+    }
+    HapticService.light();
+    final String name = _nameController.text.trim().isEmpty
+        ? 'Custom Recipe'
+        : _nameController.text.trim();
+    final SharedRecipePayload payload = SharedRecipePayload(
+      name: name,
+      servings: _servings,
+      yieldWeightG: _effectiveYieldG,
+      ingredients: _ingredients
+          .map(
+            (RecipeIngredientDraft i) => SharedIngredientSpec(
+              foodItemId: i.foodItemId,
+              name: i.name,
+              grams: i.grams,
+              kcalPer100g: i.kcalPer100g,
+              proteinPer100g: i.proteinPer100g,
+              carbsPer100g: i.carbsPer100g,
+              fatPer100g: i.fatPer100g,
+              fiberPer100g: i.fiberPer100g,
+              sugarPer100g: i.sugarPer100g,
+              satFatPer100g: i.satFatPer100g,
+              sodiumMgPer100g: i.sodiumMgPer100g,
+              potassiumMgPer100g: i.potassiumMgPer100g,
+              magnesiumMgPer100g: i.magnesiumMgPer100g,
+              calciumMgPer100g: i.calciumMgPer100g,
+              ironMgPer100g: i.ironMgPer100g,
+              zincMgPer100g: i.zincMgPer100g,
+              vitAMcgPer100g: i.vitAMcgPer100g,
+              vitCMgPer100g: i.vitCMgPer100g,
+              vitDMcgPer100g: i.vitDMcgPer100g,
+              vitB12McgPer100g: i.vitB12McgPer100g,
+            ),
+          )
+          .toList(),
+      kind: 'recipe',
+      category: 'Recipes',
+    );
+    await showRecipeShareSheet(context, payload: payload);
+  }
+
+  Future<void> _importFromCodeOrQr() async {
+    HapticService.light();
+    final FoodItem? imported = await showRecipeImportSheet(
+      context,
+      ref,
+      dateKey: widget.dateKey,
+      hourSlot: widget.hourSlot,
+    );
+    if (!mounted) return;
+    if (imported != null) {
+      await _loadExistingRecipe(imported);
+      if (mounted) {
+        setState(() {});
+        _showToast('Loaded "${imported.name}" into builder.');
+      }
+    } else {
+      await ref.read(nutroActionsProvider).syncHomeWidget();
     }
   }
 
@@ -505,8 +598,9 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
     final double shownFiber = batch.fiber * displayScale;
 
     return Scaffold(
-      backgroundColor: mono.surface,
+      backgroundColor: mono.canvas,
       appBar: AppBar(
+        backgroundColor: mono.canvas,
         leading: IconButton(
           onPressed: () {
             HapticService.light();
@@ -521,6 +615,30 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
         title: Text(
           widget.existingRecipe != null ? 'Edit Recipe' : 'Recipe Builder',
         ),
+        actions: <Widget>[
+          if (widget.existingRecipe == null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Center(
+                child: StudioActionPill(
+                  label: 'Import',
+                  icon: FontAwesomeIcons.fileImport,
+                  accentColor: mono.accentCarbs,
+                  onTap: _importFromCodeOrQr,
+                ),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Share Recipe QR / Code',
+            onPressed: _shareCurrentRecipe,
+            icon: FaIcon(
+              FontAwesomeIcons.qrcode,
+              size: 16,
+              color: mono.studioColors ? mono.accentCarbs : mono.primary,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: <Widget>[
@@ -615,24 +733,32 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                                           }
                                         : null,
                                   ),
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: <Widget>[
-                                      Text(
-                                        '$_servings',
-                                        style: AppTypography.monoNumber(
-                                          mono.emphasis,
-                                          size: 16,
-                                          weight: FontWeight.w700,
-                                        ),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: <Widget>[
+                                          Text(
+                                            '$_servings',
+                                            style: AppTypography.monoNumber(
+                                              mono.emphasis,
+                                              size: 16,
+                                              weight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          Text(
+                                            _servings == 1
+                                                ? 'serving'
+                                                : 'servings',
+                                            style: AppTypography.caption(
+                                              mono.secondary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      Text(
-                                        _servings == 1 ? 'serving' : 'servings',
-                                        style: AppTypography.caption(
-                                          mono.secondary,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                   _MiniIconBtn(
                                     icon: FontAwesomeIcons.plus,
@@ -658,6 +784,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                 // Real-time macro summary card
                 MonoCard(
                   elevated: true,
+                  accentColor: mono.accentCarbs,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -711,17 +838,26 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                           RollingNumber(
                             value: shownKcal,
                             decimals: 0,
-                            style: AppTypography.displayMetric(mono.emphasis),
+                            style: AppTypography.displayMetric(
+                              mono.studioColors
+                                  ? mono.accentExpenditure
+                                  : mono.emphasis,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'kcal',
                             style: AppTypography.subtitle(mono.secondary),
                           ),
-                          const Spacer(),
-                          Text(
-                            displayUnitLabel,
-                            style: AppTypography.caption(mono.secondary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              displayUnitLabel,
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(mono.secondary),
+                            ),
                           ),
                         ],
                       ),
@@ -732,6 +868,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                             child: _MacroReadoutTile(
                               label: 'PROTEIN',
                               value: '${shownP.toStringAsFixed(1)}g',
+                              accentColor: mono.accentProtein,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -739,6 +876,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                             child: _MacroReadoutTile(
                               label: 'CARBS',
                               value: '${shownC.toStringAsFixed(1)}g',
+                              accentColor: mono.accentCarbs,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -746,6 +884,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                             child: _MacroReadoutTile(
                               label: 'FAT',
                               value: '${shownF.toStringAsFixed(1)}g',
+                              accentColor: mono.accentFat,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -753,6 +892,7 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                             child: _MacroReadoutTile(
                               label: 'FIBER',
                               value: '${shownFiber.toStringAsFixed(1)}g',
+                              accentColor: mono.accentHydration,
                             ),
                           ),
                         ],
@@ -766,16 +906,21 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                 // Ingredients header
                 Row(
                   children: <Widget>[
-                    Text(
-                      'INGREDIENTS (${_ingredients.length})',
-                      style: AppTypography.microLabel(mono.secondary),
+                    Expanded(
+                      child: Text(
+                        'INGREDIENTS (${_ingredients.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.microLabel(mono.secondary),
+                      ),
                     ),
-                    const Spacer(),
-                    if (rawWeightG > 0)
+                    if (rawWeightG > 0) ...<Widget>[
+                      const SizedBox(width: 8),
                       Text(
                         'Raw sum: ${rawWeightG.round()}g',
                         style: AppTypography.caption(mono.muted),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -785,10 +930,11 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                     onTap: _openAddIngredientSheet,
                     child: Column(
                       children: <Widget>[
-                        const FaBadge(
+                        FaBadge(
                           icon: FontAwesomeIcons.kitchenSet,
                           size: 44,
                           iconSize: 18,
+                          accentColor: mono.accentCarbs,
                         ),
                         const SizedBox(height: 10),
                         Text(
@@ -797,10 +943,19 @@ class _RecipeBuilderScreenState extends ConsumerState<RecipeBuilderScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Tap to search local whole foods and build your custom recipe.',
+                          'Tap to search whole foods or import a shared recipe QR / NFREC1 code.',
                           textAlign: TextAlign.center,
                           style: AppTypography.bodyMuted(mono.secondary),
                         ),
+                        if (widget.existingRecipe == null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          StudioActionPill(
+                            label: 'Import Code / QR',
+                            icon: FontAwesomeIcons.qrcode,
+                            accentColor: mono.accentCarbs,
+                            onTap: _importFromCodeOrQr,
+                          ),
+                        ],
                       ],
                     ),
                   )
@@ -1207,6 +1362,8 @@ class _IngredientPickerBodyState extends ConsumerState<_IngredientPickerBody> {
                                     const SizedBox(height: 2),
                                     Text(
                                       '${item.kcalPer100g.round()} kcal / 100g · P ${item.proteinPer100g.toStringAsFixed(0)}g · C ${item.carbsPer100g.toStringAsFixed(0)}g · F ${item.fatPer100g.toStringAsFixed(0)}g',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style:
                                           AppTypography.caption(mono.secondary),
                                     ),
@@ -1274,14 +1431,18 @@ class _MacroReadoutTile extends StatelessWidget {
   const _MacroReadoutTile({
     required this.label,
     required this.value,
+    this.accentColor,
   });
 
   final String label;
   final String value;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final Color? dotColor =
+        (accentColor != null && mono.studioColors) ? accentColor : null;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       decoration: BoxDecoration(
@@ -1291,19 +1452,25 @@ class _MacroReadoutTile extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Text(
-            value,
-            style: AppTypography.monoNumber(
-              mono.emphasis,
-              size: 14,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                dotColor ?? mono.emphasis,
+                size: 14,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: AppTypography.microLabel(mono.secondary)
-                .copyWith(fontSize: 9),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTypography.microLabel(mono.secondary)
+                  .copyWith(fontSize: 9),
+            ),
           ),
         ],
       ),

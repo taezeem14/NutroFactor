@@ -10,6 +10,7 @@ import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 
 /// Tactile monochrome supplement adherence strip (`Creatine`, `Electrolytes`,
 /// `Multivitamin`, `Omega-3`) plus interactive biofeedback summary chip opening
@@ -83,6 +84,7 @@ class HabitStrip extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -104,6 +106,7 @@ class HabitStrip extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Flexible(
+                flex: 2,
                 child: _BiofeedbackChip(
                   sleepHours: sleepHours,
                   energyScore: energyScore,
@@ -222,13 +225,17 @@ class _HabitPillToggle extends StatelessWidget {
                   color: active ? mono.onEmphasis : mono.secondary,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  label,
-                  style: AppTypography.subtitle(
-                    active ? mono.onEmphasis : mono.primary,
-                  ).copyWith(
-                    fontSize: 12.5,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.subtitle(
+                      active ? mono.onEmphasis : mono.primary,
+                    ).copyWith(
+                      fontSize: 12.5,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -271,27 +278,27 @@ class _BiofeedbackChip extends StatelessWidget {
           borderRadius: radius,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                FaIcon(
-                  FontAwesomeIcons.moon,
-                  size: 10,
-                  color: mono.secondary,
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.moon,
+                    size: 10,
+                    color: mono.secondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
                     'Sleep ${sleepHours.toStringAsFixed(1)}h · Energy $energyScore/5',
                     style: AppTypography.caption(mono.primary).copyWith(
                       fontWeight: FontWeight.w600,
                       fontFeatures: AppTypography.tabularFigures,
                     ),
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -393,24 +400,17 @@ class _BiofeedbackSheetContentState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              FaIcon(FontAwesomeIcons.moon, size: 13, color: mono.secondary),
-              const SizedBox(width: 8),
-              Text(
-                'SLEEP DURATION',
-                style: AppTypography.microLabel(mono.secondary),
+          StudioSectionHeader(
+            title: 'Sleep Duration',
+            icon: FontAwesomeIcons.moon,
+            trailing: Text(
+              '${_sleepHours.toStringAsFixed(1)} hrs',
+              style: AppTypography.monoNumber(
+                mono.emphasis,
+                size: 18,
+                weight: FontWeight.w700,
               ),
-              const Spacer(),
-              Text(
-                '${_sleepHours.toStringAsFixed(1)} hrs',
-                style: AppTypography.monoNumber(
-                  mono.emphasis,
-                  size: 18,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
           Slider(
             value: _sleepHours,
@@ -501,17 +501,13 @@ class _RatingSelectorRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            FaIcon(icon, size: 12, color: mono.secondary),
-            const SizedBox(width: 8),
-            Text(label, style: AppTypography.microLabel(mono.secondary)),
-            const Spacer(),
-            Text(
-              '$lowLabel  ·  $highLabel',
-              style: AppTypography.caption(mono.muted).copyWith(fontSize: 10.5),
-            ),
-          ],
+        StudioSectionHeader(
+          title: label,
+          icon: icon,
+          trailing: Text(
+            '$lowLabel  ·  $highLabel',
+            style: AppTypography.caption(mono.muted).copyWith(fontSize: 10.5),
+          ),
         ),
         const SizedBox(height: 8),
         Row(

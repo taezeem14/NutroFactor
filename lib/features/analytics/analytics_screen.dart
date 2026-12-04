@@ -12,9 +12,10 @@ import 'package:nutrofactor/core/services/haptic_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/utils/unit_formatter.dart';
-import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
+import 'package:nutrofactor/features/dashboard/widgets/weekly_recap_sheet.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/expenditure/tdee_engine.dart';
 
@@ -203,41 +204,26 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               delegate: SliverChildListDelegate(
                 <Widget>[
                   // Top Header
-                  Row(
-                    children: <Widget>[
-                      FaBadge(
-                        icon: FontAwesomeIcons.chartLine,
-                        size: 40,
-                        iconSize: 16,
-                        inverted: true,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'STUDIO TELEMETRY',
-                              style: AppTypography.microLabel(mono.secondary)
-                                  .copyWith(letterSpacing: 1.6),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Analytics Suite',
-                              style: AppTypography.headline(mono.primary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
+                  StudioPageHeader(
+                    eyebrow: 'TELEMETRY',
+                    title: 'Analytics Suite',
+                    icon: FontAwesomeIcons.chartLine,
+                    accentColor: mono.accentExpenditure,
+                    actions: <Widget>[
+                      StudioActionPill(
+                        label: 'Recap',
+                        icon: FontAwesomeIcons.calendarWeek,
+                        accentColor: mono.accentEnergyBalance,
+                        onTap: () {
+                          HapticService.light();
+                          showWeeklyRecapSheet(context, ref);
+                        },
                       ),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 6,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: mono.card,

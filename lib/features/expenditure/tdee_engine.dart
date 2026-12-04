@@ -133,6 +133,29 @@ class TdeeUpdateResult {
       'validNutritionDays: $validNutritionDays, weighInDays: $weighInDays)';
 }
 
+/// Trajectory forecast for reaching a target [goalWeightKg] from current trend weight.
+class GoalTrajectoryProjection {
+  const GoalTrajectoryProjection({
+    required this.currentTrendKg,
+    required this.goalWeightKg,
+    required this.remainingDeltaKg,
+    required this.weeklyRateKg,
+    required this.estimatedDays,
+    required this.estimatedArrivalDate,
+    required this.isAlignedWithGoal,
+    required this.isAchieved,
+  });
+
+  final double currentTrendKg;
+  final double goalWeightKg;
+  final double remainingDeltaKg;
+  final double weeklyRateKg;
+  final int estimatedDays;
+  final DateTime estimatedArrivalDate;
+  final bool isAlignedWithGoal;
+  final bool isAchieved;
+}
+
 /// Pure-Dart metabolic science engine implementing MacroFactor-inspired
 /// BMR equations, gap-interpolated EWMA trend weight smoothing, rolling
 /// Bayesian/EMA dynamic expenditure solving, weekly velocity, and US Navy BF%.
@@ -283,6 +306,8 @@ class TdeeEngine {
     required List<WeightPoint> trendWeights,
     required DateTime asOfDate,
     int windowDays = 14,
+    Set<DateTime> fastedDates = const <DateTime>{},
+    Set<DateTime> excludedDates = const <DateTime>{},
   }) {
     final int baseWindowDays = windowDays < 1 ? 14 : windowDays;
     final int endDay = _dayIndex(asOfDate);
@@ -290,11 +315,24 @@ class TdeeEngine {
         ? targetCaloriesKcal * _validNutritionFraction
         : 1.0;
 
+    final Set<int> fastedDayIndices = <int>{
+      for (final DateTime d in fastedDates) _dayIndex(d),
+    };
+    final Set<int> excludedDayIndices = <int>{
+      for (final DateTime d in excludedDates) _dayIndex(d),
+    };
+
     // Aggregate daily intakes by calendar day so multi-entry days are summed cleanly.
     final Map<int, double> dailyIntakeMap = <int, double>{};
     for (final DailyIntakePoint point in recentIntakes) {
       final int day = _dayIndex(point.date);
+      if (excludedDayIndices.contains(day)) continue;
       dailyIntakeMap[day] = (dailyIntakeMap[day] ?? 0.0) + point.calories;
+    }
+    for (final int fastedDay in fastedDayIndices) {
+      if (!excludedDayIndices.contains(fastedDay)) {
+        dailyIntakeMap.putIfAbsent(fastedDay, () => 0.0);
+      }
     }
 
     // Ensure every weight point has a valid trend weight without mutating precomputed history.
@@ -324,6 +362,8 @@ class TdeeEngine {
       endDay: endDay,
       minValidCalories: minValidCalories,
       dailyIntakeMap: dailyIntakeMap,
+      fastedDayIndices: fastedDayIndices,
+      excludedDayIndices: excludedDayIndices,
       dailyWeightMap: dailyWeightMap,
       sortedWeightDays: sortedWeightDays,
     );
@@ -336,6 +376,8 @@ class TdeeEngine {
         endDay: endDay,
         minValidCalories: minValidCalories,
         dailyIntakeMap: dailyIntakeMap,
+        fastedDayIndices: fastedDayIndices,
+        excludedDayIndices: excludedDayIndices,
         dailyWeightMap: dailyWeightMap,
         sortedWeightDays: sortedWeightDays,
       );
@@ -526,12 +568,62 @@ class TdeeEngine {
     return bodyFatPct.clamp(3.0, 60.0).toDouble();
   }
 
+  /// Projects goal arrival timeline from [currentTrendKg] toward [goalWeightKg]
+  /// using the active [weeklyRatePct] phase velocity.
+  static GoalTrajectoryProjection estimateGoalTrajectory({
+    required double currentTrendKg,
+    required double goalWeightKg,
+    required double weeklyRatePct,
+    required String goalType,
+    DateTime? asOfDate,
+  }) {
+    final DateTime anchor = asOfDate ?? DateTime.now();
+    final DateTime startDay = DateTime(anchor.year, anchor.month, anchor.day);
+    final double remainingDelta = goalWeightKg - currentTrendKg;
+    final bool isAchieved = remainingDelta.abs() <= 0.25;
+
+    final String phase = goalType.toLowerCase().trim();
+    double signedWeeklyKg;
+    if (phase == 'maintain') {
+      signedWeeklyKg = 0.0;
+    } else if (phase == 'lose') {
+      signedWeeklyKg = -(currentTrendKg * weeklyRatePct.abs() / 100.0);
+    } else {
+      signedWeeklyKg = currentTrendKg * weeklyRatePct.abs() / 100.0;
+    }
+
+    final bool isAligned = isAchieved ||
+        (phase == 'lose' && remainingDelta < 0 && signedWeeklyKg < -0.01) ||
+        ((phase == 'gain' || phase == 'reverse') &&
+            remainingDelta > 0 &&
+            signedWeeklyKg > 0.01);
+
+    int estimatedDays = 0;
+    if (!isAchieved && isAligned && signedWeeklyKg.abs() > 0.01) {
+      estimatedDays =
+          ((remainingDelta / signedWeeklyKg) * 7.0).ceil().clamp(1, 1825);
+    }
+
+    return GoalTrajectoryProjection(
+      currentTrendKg: currentTrendKg,
+      goalWeightKg: goalWeightKg,
+      remainingDeltaKg: remainingDelta,
+      weeklyRateKg: signedWeeklyKg,
+      estimatedDays: estimatedDays,
+      estimatedArrivalDate: startDay.add(Duration(days: estimatedDays)),
+      isAlignedWithGoal: isAligned,
+      isAchieved: isAchieved,
+    );
+  }
+
   /// Evaluates nutrition validity and boundary trend weights for a rolling window.
   static _WindowStats _evaluateWindow({
     required int windowDays,
     required int endDay,
     required double minValidCalories,
     required Map<int, double> dailyIntakeMap,
+    required Set<int> fastedDayIndices,
+    required Set<int> excludedDayIndices,
     required Map<int, WeightPoint> dailyWeightMap,
     required List<int> sortedWeightDays,
   }) {
@@ -540,7 +632,10 @@ class TdeeEngine {
     int validNutritionDays = 0;
     double totalValidCalories = 0.0;
     dailyIntakeMap.forEach((int day, double calories) {
-      if (day >= startDay && day <= endDay && calories >= minValidCalories) {
+      if (day < startDay || day > endDay) return;
+      if (excludedDayIndices.contains(day)) return;
+      final bool isIntentionalFast = fastedDayIndices.contains(day);
+      if (isIntentionalFast || calories >= minValidCalories) {
         validNutritionDays++;
         totalValidCalories += calories;
       }

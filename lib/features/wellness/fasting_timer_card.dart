@@ -145,39 +145,55 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                   ),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'ELAPSED',
-                          style: AppTypography.microLabel(mono.muted),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatHms(safeElapsed),
-                          style: AppTypography.monoNumber(
-                            mono.emphasis,
-                            size: 18,
-                            weight: FontWeight.w700,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'ELAPSED',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.microLabel(mono.muted),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _formatHms(safeElapsed),
+                              style: AppTypography.monoNumber(
+                                mono.emphasis,
+                                size: 18,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Text(
-                          'STAGE REACHED',
-                          style: AppTypography.microLabel(mono.muted),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          stage.name,
-                          style: AppTypography.subtitle(mono.primary),
-                        ),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            'STAGE REACHED',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.microLabel(mono.muted),
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              stage.name,
+                              style: AppTypography.subtitle(mono.primary),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -267,7 +283,11 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
     final int completedCount =
         history.where((FastingSession s) => !s.isActive).length;
 
+    final Color fastingAccent =
+        mono.studioColors ? mono.accentFat : mono.emphasis;
+
     return MonoCard(
+      accentColor: mono.accentFat,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -280,6 +300,7 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                     ? _stageIcon(currentStage)
                     : FontAwesomeIcons.clock,
                 inverted: isActive,
+                accentColor: mono.accentFat,
                 size: 38,
                 iconSize: 16,
               ),
@@ -290,45 +311,55 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                   children: <Widget>[
                     Text(
                       'INTERMITTENT FASTING',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.muted),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       isActive ? currentStage.name : 'Fasting Chronograph',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.title(mono.primary),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               // Protocol Pill
-              InkWell(
-                onTap: () => _openStartFastSheet(activeSession: activeSession),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isActive ? mono.emphasis : mono.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: isActive ? mono.emphasis : mono.border,
-                      width: mono.borderWidth,
+              Flexible(
+                flex: 0,
+                child: InkWell(
+                  onTap: () =>
+                      _openStartFastSheet(activeSession: activeSession),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
+                    decoration: BoxDecoration(
+                      color: isActive ? fastingAccent : mono.elevated,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isActive ? fastingAccent : mono.border,
+                        width: mono.borderWidth,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
                         isActive
                             ? '${activeSession.protocol} · ${activeSession.targetHours}h'
                             : '16:8 Ready',
-                        style: AppTypography.caption(
+                        maxLines: 1,
+                        style: AppTypography.monoNumber(
                           isActive ? mono.onEmphasis : mono.primary,
-                        ).copyWith(fontWeight: FontWeight.w700),
+                          size: 11,
+                          weight: FontWeight.w700,
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -364,7 +395,7 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                     targetHours: targetHours,
                     trackColor: mono.border,
                     tickColor: mono.muted.withValues(alpha: 0.45),
-                    activeColor: mono.emphasis,
+                    activeColor: fastingAccent,
                     milestoneColor: mono.secondary,
                     strokeWidth: mono.isHighContrast ? 11.0 : 9.0,
                   ),
@@ -384,22 +415,27 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                                     : (_showRemainingPrimary
                                         ? 'REMAINING'
                                         : 'ELAPSED TIME'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.microLabel(mono.secondary),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            !isActive
-                                ? '00:00:00'
-                                : _formatHms(
-                                    _showRemainingPrimary
-                                        ? remainingOrOver
-                                        : safeElapsed,
-                                  ),
-                            style: AppTypography.monoNumber(
-                              mono.emphasis,
-                              size: 30,
-                              weight: FontWeight.w700,
-                            ).copyWith(letterSpacing: -0.8),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              !isActive
+                                  ? '00:00:00'
+                                  : _formatHms(
+                                      _showRemainingPrimary
+                                          ? remainingOrOver
+                                          : safeElapsed,
+                                    ),
+                              style: AppTypography.monoNumber(
+                                mono.emphasis,
+                                size: 30,
+                                weight: FontWeight.w700,
+                              ).copyWith(letterSpacing: -0.8),
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Container(
@@ -415,15 +451,19 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                                 width: mono.borderWidth,
                               ),
                             ),
-                            child: Text(
-                              !isActive
-                                  ? '$completedCount completed'
-                                  : goalExceeded
-                                      ? '+${_formatShortDuration(remainingOrOver)} past goal'
-                                      : '${(dialProgress * 100).round()}% · ${_formatShortDuration(remainingOrOver)} left',
-                              style: AppTypography.caption(mono.primary)
-                                  .copyWith(
-                                fontFeatures: AppTypography.tabularFigures,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                !isActive
+                                    ? '$completedCount completed'
+                                    : goalExceeded
+                                        ? '+${_formatShortDuration(remainingOrOver)} past goal'
+                                        : '${(dialProgress * 100).round()}% · ${_formatShortDuration(remainingOrOver)} left',
+                                style: AppTypography.monoNumber(
+                                  mono.primary,
+                                  size: 11,
+                                  weight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -484,27 +524,39 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                     FaIcon(
                       _stageIcon(displayedStage),
                       size: 13,
-                      color: mono.emphasis,
+                      color: fastingAccent,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '${displayedStage.name} (${displayedStage.shortLabel})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.subtitle(mono.primary).copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    if (isActive && _inspectedStageIndex == null)
-                      Text(
-                        nextStage != null && timeToNext != null
-                            ? '${_formatShortDuration(timeToNext)} to ${nextStage.name}'
-                            : 'Peak Stage',
-                        style: AppTypography.caption(mono.secondary).copyWith(
-                          fontFeatures: AppTypography.tabularFigures,
+                    if (isActive && _inspectedStageIndex == null) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            nextStage != null && timeToNext != null
+                                ? '${_formatShortDuration(timeToNext)} to ${nextStage.name}'
+                                : 'Peak Stage',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      )
-                    else if (_inspectedStageIndex != null)
+                      ),
+                    ] else if (_inspectedStageIndex != null) ...<Widget>[
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () {
                           HapticService.selection();
@@ -512,9 +564,12 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                         },
                         child: Text(
                           'Active',
-                          style: AppTypography.caption(mono.emphasis),
+                          style: AppTypography.caption(fastingAccent).copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -562,27 +617,30 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                                       widthFactor: fill.clamp(0.0, 1.0),
                                       child: Container(
                                         color: isReached
-                                            ? mono.emphasis
+                                            ? fastingAccent
                                             : mono.secondary,
                                       ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                Text(
-                                  stage.shortLabel,
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.caption(
-                                    isSelected
-                                        ? mono.emphasis
-                                        : (isReached
-                                            ? mono.primary
-                                            : mono.muted),
-                                  ).copyWith(
-                                    fontSize: 10,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    stage.shortLabel,
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.caption(
+                                      isSelected
+                                          ? fastingAccent
+                                          : (isReached
+                                              ? mono.primary
+                                              : mono.muted),
+                                    ).copyWith(
+                                      fontSize: 10,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -620,7 +678,10 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                       size: 13,
                       color: mono.onEmphasis,
                     ),
-                    label: const Text('Start Fast'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Start Fast'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -632,7 +693,10 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                       size: 13,
                       color: mono.primary,
                     ),
-                    label: const Text('History'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('History'),
+                    ),
                   ),
                 ),
               ],
@@ -649,7 +713,10 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                       size: 13,
                       color: mono.onEmphasis,
                     ),
-                    label: const Text('End Fast'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('End Fast'),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -662,7 +729,10 @@ class _FastingTimerCardState extends ConsumerState<FastingTimerCard> {
                       size: 13,
                       color: mono.primary,
                     ),
-                    label: const Text('Edit'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Edit'),
+                    ),
                   ),
                 ),
               ],
@@ -927,7 +997,7 @@ class _StartFastSheetState extends ConsumerState<_StartFastSheet> {
               crossAxisCount: 2,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: 2.15,
+              childAspectRatio: 2.0,
             ),
             itemBuilder: (BuildContext context, int index) {
               final ({String protocol, int hours, String subtitle}) preset =
@@ -964,22 +1034,28 @@ class _StartFastSheetState extends ConsumerState<_StartFastSheet> {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          Text(
-                            preset.protocol,
-                            style: AppTypography.title(
-                              selected ? mono.onEmphasis : mono.primary,
+                          Expanded(
+                            child: Text(
+                              preset.protocol,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.title(
+                                selected ? mono.onEmphasis : mono.primary,
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 6),
                           Text(
                             preset.protocol == 'Custom'
                                 ? '${_targetHours}h'
                                 : '${preset.hours}h',
-                            style: AppTypography.caption(
+                            style: AppTypography.monoNumber(
                               selected
                                   ? mono.onEmphasis.withValues(alpha: 0.8)
                                   : mono.secondary,
-                            ).copyWith(fontWeight: FontWeight.w700),
+                              size: 12,
+                              weight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -1015,18 +1091,28 @@ class _StartFastSheetState extends ConsumerState<_StartFastSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      'TARGET DURATION',
-                      style: AppTypography.microLabel(mono.muted),
+                    Expanded(
+                      child: Text(
+                        'TARGET DURATION',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.microLabel(mono.muted),
+                      ),
                     ),
-                    Text(
-                      '$_targetHours hours',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 16,
-                        weight: FontWeight.w700,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '$_targetHours hours',
+                          style: AppTypography.monoNumber(
+                            mono.emphasis,
+                            size: 16,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1091,27 +1177,43 @@ class _StartFastSheetState extends ConsumerState<_StartFastSheet> {
                         children: <Widget>[
                           Text(
                             'START TIME',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.microLabel(mono.muted),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             fmt.format(_startedAt),
-                            style: AppTypography.subtitle(mono.primary)
-                                .copyWith(
-                              fontFeatures: AppTypography.tabularFigures,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.monoNumber(
+                              mono.primary,
+                              size: 13,
+                              weight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: _pickStartDateTime,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       icon: FaIcon(
                         FontAwesomeIcons.calendarDay,
                         size: 13,
                         color: mono.primary,
                       ),
-                      label: const Text('Edit'),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Edit'),
+                      ),
                     ),
                   ],
                 ),
@@ -1141,16 +1243,28 @@ class _StartFastSheetState extends ConsumerState<_StartFastSheet> {
                 Divider(color: mono.border, height: 1),
                 const SizedBox(height: 10),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      'TARGET END',
-                      style: AppTypography.microLabel(mono.muted),
+                    Expanded(
+                      child: Text(
+                        'TARGET END',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.microLabel(mono.muted),
+                      ),
                     ),
-                    Text(
-                      fmt.format(targetEnd),
-                      style: AppTypography.subtitle(mono.emphasis).copyWith(
-                        fontFeatures: AppTypography.tabularFigures,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          fmt.format(targetEnd),
+                          style: AppTypography.monoNumber(
+                            mono.emphasis,
+                            size: 13,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1329,13 +1443,17 @@ class _FastingHistorySheet extends ConsumerWidget {
                             children: <Widget>[
                               Row(
                                 children: <Widget>[
-                                  Text(
-                                    '${session.protocol} (${session.targetHours}h)',
-                                    style: AppTypography.title(mono.primary)
-                                        .copyWith(fontSize: 15),
+                                  Flexible(
+                                    child: Text(
+                                      '${session.protocol} (${session.targetHours}h)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.title(mono.primary)
+                                          .copyWith(fontSize: 15),
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  if (session.isActive)
+                                  if (session.isActive) ...<Widget>[
+                                    const SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 7,
@@ -1352,25 +1470,33 @@ class _FastingHistorySheet extends ConsumerWidget {
                                         ).copyWith(fontSize: 9),
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 '${dayFmt.format(session.startedAt)} · ${stage.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: AppTypography.caption(mono.secondary),
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: <Widget>[
-                            Text(
-                              FastingTimerCardStateHelper.shortDuration(dur),
-                              style: AppTypography.monoNumber(
-                                mono.emphasis,
-                                size: 16,
-                                weight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                FastingTimerCardStateHelper.shortDuration(dur),
+                                style: AppTypography.monoNumber(
+                                  mono.emphasis,
+                                  size: 16,
+                                  weight: FontWeight.w700,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1416,12 +1542,15 @@ class _HistoryStatTile extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Text(
-            value,
-            style: AppTypography.monoNumber(
-              mono.emphasis,
-              size: 15,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                mono.emphasis,
+                size: 15,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: 3),

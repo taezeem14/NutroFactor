@@ -103,6 +103,9 @@ class UserProfiles extends Table {
 
   /// Optional user-calibrated step stride length in centimeters.
   RealColumn get strideLengthCm => real().nullable()();
+
+  /// Optional target goal weight in kilograms for Goal Trajectory forecasting.
+  RealColumn get goalWeightKg => real().nullable()();
 }
 
 /// Daily scale weight records paired with gap-interpolated EWMA trend weights.
@@ -397,4 +400,10 @@ class DailyHabits extends Table {
 
   /// Subjective stress rating (`1–5`).
   IntColumn get stressScore => integer().withDefault(const Constant(3))();
+
+  /// MacroFactor day logging status (`'normal'` | `'fasted'` | `'excluded'`).
+  TextColumn get dayLogStatus => text().withDefault(const Constant('normal'))();
+
+  /// Optional daily nutrition & coaching journal note.
+  TextColumn get foodNote => text().withDefault(const Constant(''))();
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/utils/unit_formatter.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
+import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
@@ -24,6 +27,8 @@ class MicronutrientsScreen extends ConsumerWidget {
     final DateTime selectedDate = ref.watch(selectedDateProvider);
     final String dateKey = ref.watch(selectedDateKeyProvider);
     final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
+    final List<FoodLog> dayLogs =
+        ref.watch(selectedDayFoodLogsProvider).valueOrNull ?? const <FoodLog>[];
     final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
     final int effectiveWaterMl = ref.watch(selectedDayEffectiveWaterMlProvider);
     final int waterGoalMl = ref.watch(effectiveWaterGoalMlProvider);
@@ -54,132 +59,166 @@ class MicronutrientsScreen extends ConsumerWidget {
 
     final List<_NutrientMetric> macroMetrics = <_NutrientMetric>[
       _NutrientMetric(
+        keyId: 'calories',
         name: 'Calories',
         consumed: totals.calories,
         target: targets.calories.toDouble(),
         unit: 'kcal',
         decimals: 0,
+        accentColor: mono.accentExpenditure,
       ),
       _NutrientMetric(
+        keyId: 'proteinG',
         name: 'Protein',
         consumed: totals.proteinG,
         target: targets.proteinG.toDouble(),
         unit: 'g',
         decimals: 1,
+        accentColor: mono.accentProtein,
       ),
       _NutrientMetric(
+        keyId: 'carbsG',
         name: 'Carbohydrates',
         consumed: totals.carbsG,
         target: targets.carbsG.toDouble(),
         unit: 'g',
         decimals: 1,
+        accentColor: mono.accentCarbs,
       ),
       _NutrientMetric(
+        keyId: 'fatG',
         name: 'Total Fat',
         consumed: totals.fatG,
         target: targets.fatG.toDouble(),
         unit: 'g',
         decimals: 1,
+        accentColor: mono.accentFat,
       ),
       _NutrientMetric(
+        keyId: 'fiberG',
         name: 'Dietary Fiber',
         consumed: totals.fiberG,
         target: fiberRda,
         unit: 'g',
         decimals: 1,
+        accentColor: mono.accentCarbs,
       ),
       _NutrientMetric(
+        keyId: 'sugarG',
         name: 'Total Sugars',
         consumed: micro('sugarG'),
         target: sugarLimit,
         unit: 'g',
         decimals: 1,
         isUpperLimit: true,
+        accentColor: mono.accentExpenditure,
       ),
       _NutrientMetric(
+        keyId: 'satFatG',
         name: 'Saturated Fat',
         consumed: micro('satFatG'),
         target: satFatLimit,
         unit: 'g',
         decimals: 1,
         isUpperLimit: true,
+        accentColor: mono.accentFat,
       ),
     ];
 
     final List<_NutrientMetric> mineralMetrics = <_NutrientMetric>[
       _NutrientMetric(
+        keyId: 'sodiumMg',
         name: 'Sodium',
         consumed: micro('sodiumMg'),
         target: sodiumLimit,
         unit: 'mg',
         decimals: 0,
         isUpperLimit: true,
+        accentColor: mono.accentExpenditure,
       ),
       _NutrientMetric(
+        keyId: 'potassiumMg',
         name: 'Potassium',
         consumed: micro('potassiumMg'),
         target: potassiumRda,
         unit: 'mg',
         decimals: 0,
+        accentColor: mono.accentHydration,
       ),
       _NutrientMetric(
+        keyId: 'magnesiumMg',
         name: 'Magnesium',
         consumed: micro('magnesiumMg'),
         target: magnesiumRda,
         unit: 'mg',
         decimals: 0,
+        accentColor: mono.accentHydration,
       ),
       _NutrientMetric(
+        keyId: 'calciumMg',
         name: 'Calcium',
         consumed: micro('calciumMg'),
         target: calciumRda,
         unit: 'mg',
         decimals: 0,
+        accentColor: mono.accentProtein,
       ),
       _NutrientMetric(
+        keyId: 'ironMg',
         name: 'Iron',
         consumed: micro('ironMg'),
         target: ironRda,
         unit: 'mg',
         decimals: 1,
+        accentColor: mono.accentExpenditure,
       ),
       _NutrientMetric(
+        keyId: 'zincMg',
         name: 'Zinc',
         consumed: micro('zincMg'),
         target: zincRda,
         unit: 'mg',
         decimals: 1,
+        accentColor: mono.accentProtein,
       ),
     ];
 
     final List<_NutrientMetric> vitaminMetrics = <_NutrientMetric>[
       _NutrientMetric(
+        keyId: 'vitAMcg',
         name: 'Vitamin A',
         consumed: micro('vitAMcg'),
         target: vitARda,
         unit: 'mcg',
         decimals: 0,
+        accentColor: mono.accentFat,
       ),
       _NutrientMetric(
+        keyId: 'vitCMg',
         name: 'Vitamin C',
         consumed: micro('vitCMg'),
         target: vitCRda,
         unit: 'mg',
         decimals: 1,
+        accentColor: mono.accentCarbs,
       ),
       _NutrientMetric(
+        keyId: 'vitDMcg',
         name: 'Vitamin D',
         consumed: micro('vitDMcg'),
         target: vitDRda,
         unit: 'mcg',
         decimals: 1,
+        accentColor: mono.accentFat,
       ),
       _NutrientMetric(
+        keyId: 'vitB12Mcg',
         name: 'Vitamin B12',
         consumed: micro('vitB12Mcg'),
         target: vitB12Rda,
         unit: 'mcg',
         decimals: 1,
+        accentColor: mono.accentWeightTrend,
       ),
     ];
 
@@ -232,8 +271,9 @@ class MicronutrientsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: mono.surface,
+      backgroundColor: mono.canvas,
       appBar: AppBar(
+        backgroundColor: mono.canvas,
         leading: IconButton(
           onPressed: () {
             HapticService.light();
@@ -278,6 +318,7 @@ class MicronutrientsScreen extends ConsumerWidget {
           // Sufficiency Hero Card
           MonoCard(
             elevated: true,
+            accentColor: mono.accentHydration,
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -286,6 +327,8 @@ class MicronutrientsScreen extends ConsumerWidget {
                     children: <Widget>[
                       Text(
                         'NUTRIENT SUFFICIENCY',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.microLabel(mono.secondary),
                       ),
                       const SizedBox(height: 6),
@@ -300,25 +343,31 @@ class MicronutrientsScreen extends ConsumerWidget {
                             style: AppTypography.displayHero(mono.emphasis),
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            '$targetsMetCount/17 on track',
-                            style: AppTypography.caption(mono.secondary),
+                          Flexible(
+                            child: Text(
+                              '$targetsMetCount/17 on track',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(mono.secondary),
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${totals.itemCount} logged ${totals.itemCount == 1 ? 'entry' : 'entries'} · ${isFemale ? 'Female' : 'Male'} DRI targets',
+                        '${totals.itemCount} logged ${totals.itemCount == 1 ? 'entry' : 'entries'} · ${isFemale ? 'Female' : 'Male'} DRI · Tap any nutrient for contributors',
                         style: AppTypography.bodyMuted(mono.secondary),
                       ),
                     ],
                   ),
                 ),
-                const FaBadge(
+                const SizedBox(width: 12),
+                FaBadge(
                   icon: FontAwesomeIcons.capsules,
                   size: 48,
                   iconSize: 20,
                   inverted: true,
+                  accentColor: mono.accentHydration,
                 ),
               ],
             ),
@@ -330,7 +379,13 @@ class MicronutrientsScreen extends ConsumerWidget {
           _SectionCard(
             title: 'MACROS & FIBRE',
             icon: FontAwesomeIcons.fireFlameCurved,
+            accentColor: mono.accentExpenditure,
             metrics: macroMetrics,
+            onTapMetric: (_NutrientMetric metric) => _openContributorsSheet(
+              context,
+              metric: metric,
+              dayLogs: dayLogs,
+            ),
           ),
 
           const SizedBox(height: 14),
@@ -339,7 +394,13 @@ class MicronutrientsScreen extends ConsumerWidget {
           _SectionCard(
             title: 'ELECTROLYTES & MINERALS',
             icon: FontAwesomeIcons.boltLightning,
+            accentColor: mono.accentCarbs,
             metrics: mineralMetrics,
+            onTapMetric: (_NutrientMetric metric) => _openContributorsSheet(
+              context,
+              metric: metric,
+              dayLogs: dayLogs,
+            ),
           ),
 
           const SizedBox(height: 14),
@@ -348,24 +409,36 @@ class MicronutrientsScreen extends ConsumerWidget {
           _SectionCard(
             title: 'VITAMINS',
             icon: FontAwesomeIcons.sun,
+            accentColor: mono.accentFat,
             metrics: vitaminMetrics,
+            onTapMetric: (_NutrientMetric metric) => _openContributorsSheet(
+              context,
+              metric: metric,
+              dayLogs: dayLogs,
+            ),
           ),
 
           const SizedBox(height: 14),
 
           // Section 4: Wellness & Hydration Cofactors
           MonoCard(
+            accentColor: mono.accentHydration,
             header: Row(
               children: <Widget>[
-                const FaBadge(
+                FaBadge(
                   icon: FontAwesomeIcons.droplet,
                   size: 30,
                   iconSize: 13,
+                  accentColor: mono.accentHydration,
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'WELLNESS & HYDRATION COFACTORS',
-                  style: AppTypography.microLabel(mono.primary),
+                Expanded(
+                  child: Text(
+                    'WELLNESS & HYDRATION COFACTORS',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.microLabel(mono.primary),
+                  ),
                 ),
               ],
             ),
@@ -445,24 +518,239 @@ class MicronutrientsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _openContributorsSheet(
+    BuildContext context, {
+    required _NutrientMetric metric,
+    required List<FoodLog> dayLogs,
+  }) async {
+    HapticService.light();
+    final List<_ContributorEntry> contributors = <_ContributorEntry>[];
+    for (final FoodLog log in dayLogs) {
+      final double value = _extractNutrientFromLog(log, metric.keyId);
+      if (value > 0) {
+        contributors.add(_ContributorEntry(log: log, amount: value));
+      }
+    }
+    contributors.sort(
+      (_ContributorEntry a, _ContributorEntry b) =>
+          b.amount.compareTo(a.amount),
+    );
+
+    final double sumContrib = contributors.fold<double>(
+      0.0,
+      (double s, _ContributorEntry c) => s + c.amount,
+    );
+    final double totalRef =
+        metric.consumed > 0 ? metric.consumed : sumContrib;
+
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: '${metric.name} Sources',
+      subtitle:
+          '${metric.consumed.toStringAsFixed(metric.decimals)} / ${metric.target.toStringAsFixed(metric.decimals)} ${metric.unit} · Top food contributors',
+      maxHeightFactor: 0.78,
+      builder: (BuildContext sheetCtx) {
+        final MonoPalette mono = sheetCtx.mono;
+        final Color barColor = (mono.studioColors && metric.accentColor != null)
+            ? metric.accentColor!
+            : mono.emphasis;
+
+        if (contributors.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                FaBadge(
+                  icon: FontAwesomeIcons.utensils,
+                  size: 44,
+                  iconSize: 16,
+                  accentColor: metric.accentColor,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No ${metric.name.toLowerCase()} contributors today',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.title(mono.primary),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Log foods containing ${metric.name.toLowerCase()} to inspect exact per-food contributions.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMuted(mono.secondary),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return ListView.separated(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          itemCount: contributors.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (BuildContext ctx, int idx) {
+            final _ContributorEntry entry = contributors[idx];
+            final double sharePct = totalRef > 0
+                ? (entry.amount / totalRef * 100.0).clamp(0.0, 100.0)
+                : 0.0;
+            final String hourStr =
+                '${entry.log.hourSlot.toString().padLeft(2, '0')}:00';
+
+            return MonoCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: mono.elevated,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: mono.border,
+                            width: mono.borderWidth,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${idx + 1}',
+                          style: AppTypography.monoNumber(
+                            barColor,
+                            size: 11,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              entry.log.foodNameSnapshot,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subtitle(mono.primary)
+                                  .copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${entry.log.quantityG.round()}g · $hourStr · ${entry.log.mealLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(mono.secondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            '${entry.amount.toStringAsFixed(metric.decimals)} ${metric.unit}',
+                            style: AppTypography.monoNumber(
+                              mono.emphasis,
+                              size: 13,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${sharePct.toStringAsFixed(0)}% of total',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 4,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          ColoredBox(color: mono.border),
+                          FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: (sharePct / 100.0).clamp(0.0, 1.0),
+                            child: ColoredBox(color: barColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static double _extractNutrientFromLog(FoodLog log, String keyId) {
+    switch (keyId) {
+      case 'calories':
+        return log.calories;
+      case 'proteinG':
+        return log.proteinG;
+      case 'carbsG':
+        return log.carbsG;
+      case 'fatG':
+        return log.fatG;
+      case 'fiberG':
+        return log.fiberG;
+      default:
+        if (log.microsJson.isEmpty || log.microsJson == '{}') return 0.0;
+        try {
+          final Object? decoded = jsonDecode(log.microsJson);
+          if (decoded is Map<String, dynamic>) {
+            final Object? raw = decoded[keyId];
+            if (raw is num) return raw.toDouble();
+          }
+        } catch (_) {}
+        return 0.0;
+    }
+  }
+}
+
+class _ContributorEntry {
+  const _ContributorEntry({required this.log, required this.amount});
+
+  final FoodLog log;
+  final double amount;
 }
 
 class _NutrientMetric {
   const _NutrientMetric({
+    required this.keyId,
     required this.name,
     required this.consumed,
     required this.target,
     required this.unit,
     required this.decimals,
     this.isUpperLimit = false,
+    this.accentColor,
   });
 
+  final String keyId;
   final String name;
   final double consumed;
   final double target;
   final String unit;
   final int decimals;
   final bool isUpperLimit;
+  final Color? accentColor;
 }
 
 class _SectionCard extends StatelessWidget {
@@ -470,24 +758,41 @@ class _SectionCard extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.metrics,
+    required this.onTapMetric,
+    this.accentColor,
   });
 
   final String title;
   final IconData icon;
   final List<_NutrientMetric> metrics;
+  final ValueChanged<_NutrientMetric> onTapMetric;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
     return MonoCard(
+      accentColor: accentColor,
       header: Row(
         children: <Widget>[
-          FaBadge(icon: icon, size: 30, iconSize: 13),
+          FaBadge(
+            icon: icon,
+            size: 30,
+            iconSize: 13,
+            accentColor: accentColor,
+          ),
           const SizedBox(width: 10),
-          Text(title, style: AppTypography.microLabel(mono.primary)),
-          const Spacer(),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.microLabel(mono.primary),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(
-            '${metrics.length} tracked',
+            '${metrics.length} tracked · tap row',
             style: AppTypography.caption(mono.muted),
           ),
         ],
@@ -495,9 +800,13 @@ class _SectionCard extends StatelessWidget {
       showHeaderDivider: true,
       child: Column(
         children: List<Widget>.generate(metrics.length, (int i) {
+          final _NutrientMetric metric = metrics[i];
           return Padding(
-            padding: EdgeInsets.only(bottom: i == metrics.length - 1 ? 0 : 12),
-            child: _NutrientRow(metric: metrics[i]),
+            padding: EdgeInsets.only(bottom: i == metrics.length - 1 ? 0 : 8),
+            child: _NutrientRow(
+              metric: metric,
+              onTap: () => onTapMetric(metric),
+            ),
           );
         }),
       ),
@@ -506,9 +815,13 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _NutrientRow extends StatelessWidget {
-  const _NutrientRow({required this.metric});
+  const _NutrientRow({
+    required this.metric,
+    required this.onTap,
+  });
 
   final _NutrientMetric metric;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -521,98 +834,119 @@ class _NutrientRow extends StatelessWidget {
 
     final String consumedText = metric.consumed.toStringAsFixed(metric.decimals);
     final String targetText = metric.target.toStringAsFixed(metric.decimals);
+    final Color barAccent = (mono.studioColors && metric.accentColor != null)
+        ? metric.accentColor!
+        : mono.emphasis;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Expanded(
-              child: Row(
-                children: <Widget>[
-                  Flexible(
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          metric.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.subtitle(mono.primary),
+                        ),
+                      ),
+                      if (metric.isUpperLimit) ...<Widget>[
+                        const SizedBox(width: 6),
+                        Text(
+                          overLimit ? 'OVER LIMIT' : 'LIMIT',
+                          style: AppTypography.microLabel(
+                            overLimit ? mono.emphasis : mono.muted,
+                          ).copyWith(fontSize: 8.5),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
                     child: Text(
-                      metric.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.subtitle(mono.primary),
+                      '$consumedText / $targetText ${metric.unit}',
+                      style: AppTypography.monoNumber(
+                        mono.secondary,
+                        size: 12,
+                        weight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                  if (metric.isUpperLimit) ...<Widget>[
-                    const SizedBox(width: 6),
-                    Text(
-                      overLimit ? 'OVER LIMIT' : 'LIMIT',
-                      style: AppTypography.microLabel(
-                        overLimit ? mono.emphasis : mono.muted,
-                      ).copyWith(fontSize: 8.5),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Text(
-              '$consumedText / $targetText ${metric.unit}',
-              style: AppTypography.monoNumber(
-                mono.secondary,
-                size: 12,
-                weight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-              decoration: BoxDecoration(
-                color: (pct >= 100 || overLimit)
-                    ? mono.emphasis
-                    : mono.elevated,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: (pct >= 100 || overLimit)
-                      ? mono.emphasis
-                      : mono.border,
-                  width: mono.borderWidth,
                 ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '$pct%',
-                style: AppTypography.monoNumber(
-                  (pct >= 100 || overLimit) ? mono.onEmphasis : mono.primary,
-                  size: 10.5,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: SizedBox(
-            height: 5,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                ColoredBox(color: mono.border),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AnimatedFractionallySizedBox(
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOutCubic,
-                    widthFactor: clampedFill,
-                    child: ColoredBox(
-                      color: overLimit
+                const SizedBox(width: 8),
+                Container(
+                  width: 46,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: (pct >= 100 || overLimit)
+                        ? mono.emphasis
+                        : mono.elevated,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: (pct >= 100 || overLimit)
                           ? mono.emphasis
-                          : (ratio >= 0.8 ? mono.emphasis : mono.secondary),
+                          : mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$pct%',
+                    style: AppTypography.monoNumber(
+                      (pct >= 100 || overLimit) ? mono.onEmphasis : mono.primary,
+                      size: 10.5,
+                      weight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 5,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    ColoredBox(color: mono.border),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedFractionallySizedBox(
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                        widthFactor: clampedFill,
+                        child: ColoredBox(
+                          color: overLimit
+                              ? mono.emphasis
+                              : (ratio >= 0.8
+                                  ? barAccent
+                                  : barAccent.withValues(alpha: 0.72)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -683,7 +1017,7 @@ class _HydrationProgressRow extends StatelessWidget {
                     FaIcon(
                       FontAwesomeIcons.plus,
                       size: 10,
-                      color: mono.emphasis,
+                      color: mono.accentHydration,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -712,7 +1046,7 @@ class _HydrationProgressRow extends StatelessWidget {
                     duration: const Duration(milliseconds: 350),
                     curve: Curves.easeOutCubic,
                     widthFactor: ratio.clamp(0.0, 1.0),
-                    child: ColoredBox(color: mono.emphasis),
+                    child: ColoredBox(color: mono.accentHydration),
                   ),
                 ),
               ],

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 
 /// Supported nutrient keys for the Pinned Nutrients dashboard module.
@@ -44,6 +46,8 @@ class PinnedNutrientsCard extends ConsumerWidget {
     final MonoPalette mono = context.mono;
     final List<String> pinnedKeys = ref.watch(pinnedNutrientsProvider);
     final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
+    final List<FoodLog> dayLogs =
+        ref.watch(selectedDayFoodLogsProvider).valueOrNull ?? const <FoodLog>[];
     final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
     final UserProfile? profile =
         ref.watch(userProfileStreamProvider).valueOrNull;
@@ -79,7 +83,7 @@ class PinnedNutrientsCard extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${displayKeys.length} tracked · Daily targets',
+                      '${displayKeys.length} tracked · Tap bar for sources',
                       style: AppTypography.caption(mono.secondary),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -88,56 +92,41 @@ class PinnedNutrientsCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () {
-                  HapticService.light();
-                  _showCustomizePinnedSheet(context, ref);
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: mono.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: mono.border,
-                      width: mono.borderWidth,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      FaIcon(
-                        FontAwesomeIcons.sliders,
-                        size: 10,
-                        color: mono.secondary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Customize',
-                        style: AppTypography.caption(mono.primary).copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+              Flexible(
+                flex: 0,
+                child: StudioActionPill(
+                  label: 'Customize',
+                  icon: FontAwesomeIcons.sliders,
+                  onTap: () {
+                    HapticService.light();
+                    _showCustomizePinnedSheet(context, ref);
+                  },
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           for (int i = 0; i < displayKeys.length; i++) ...<Widget>[
-            _PinnedNutrientRow(
-              spec: _resolveNutrientSpec(
-                key: displayKeys[i],
-                totals: totals,
-                targets: targets,
-                profile: profile,
-                mono: mono,
-              ),
+            Builder(
+              builder: (BuildContext rowContext) {
+                final _NutrientSpec spec = _resolveNutrientSpec(
+                  key: displayKeys[i],
+                  totals: totals,
+                  targets: targets,
+                  profile: profile,
+                  mono: mono,
+                );
+                return _PinnedNutrientRow(
+                  spec: spec,
+                  onTap: () => _showPinnedNutrientContributorsSheet(
+                    rowContext,
+                    spec: spec,
+                    dayLogs: dayLogs,
+                  ),
+                );
+              },
             ),
-            if (i < displayKeys.length - 1) const SizedBox(height: 11),
+            if (i < displayKeys.length - 1) const SizedBox(height: 6),
           ],
         ],
       ),
@@ -146,9 +135,13 @@ class PinnedNutrientsCard extends ConsumerWidget {
 }
 
 class _PinnedNutrientRow extends StatelessWidget {
-  const _PinnedNutrientRow({required this.spec});
+  const _PinnedNutrientRow({
+    required this.spec,
+    required this.onTap,
+  });
 
   final _NutrientSpec spec;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -161,67 +154,87 @@ class _PinnedNutrientRow extends StatelessWidget {
         : spec.target.toStringAsFixed(spec.decimals);
     final double ratio =
         spec.target > 0 ? (spec.consumed / spec.target) : 0.0;
+    final Color barColor = mono.studioColors ? spec.color : mono.emphasis;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                spec.label,
-                style: AppTypography.subtitle(mono.primary).copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      consumedText,
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 12.5,
-                        weight: FontWeight.w700,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        splashColor: barColor.withValues(alpha: 0.1),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      spec.label,
+                      style: AppTypography.subtitle(mono.primary).copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            consumedText,
+                            style: AppTypography.monoNumber(
+                              mono.emphasis,
+                              size: 12.5,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            ' / $targetText ${spec.unit}',
+                            style: AppTypography.caption(mono.secondary).copyWith(
+                              fontSize: 11,
+                              fontFeatures: AppTypography.tabularFigures,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          FaIcon(
+                            FontAwesomeIcons.chevronRight,
+                            size: 8.5,
+                            color: mono.muted,
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      ' / $targetText ${spec.unit}',
-                      style: AppTypography.caption(mono.secondary).copyWith(
-                        fontSize: 11,
-                        fontFeatures: AppTypography.tabularFigures,
-                      ),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              SizedBox(
+                height: 11,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _NutrientTargetBarPainter(
+                    ratio: ratio,
+                    fillColor: barColor,
+                    trackColor: mono.elevated,
+                    tickColor: mono.primary,
+                    borderColor: mono.border,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        SizedBox(
-          height: 11,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _NutrientTargetBarPainter(
-              ratio: ratio,
-              fillColor: spec.color,
-              trackColor: mono.elevated,
-              tickColor: mono.primary,
-              borderColor: mono.border,
-            ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -302,6 +315,317 @@ class _NutrientTargetBarPainter extends CustomPainter {
   }
 }
 
+Future<void> _showPinnedNutrientContributorsSheet(
+  BuildContext context, {
+  required _NutrientSpec spec,
+  required List<FoodLog> dayLogs,
+}) {
+  HapticService.light();
+
+  final List<_NutrientContributorEntry> contributors =
+      <_NutrientContributorEntry>[];
+  for (final FoodLog log in dayLogs) {
+    final double amount = _extractNutrientFromLog(log, spec.key);
+    if (amount > 0.0001) {
+      contributors.add(_NutrientContributorEntry(log: log, amount: amount));
+    }
+  }
+  contributors.sort(
+    (_NutrientContributorEntry a, _NutrientContributorEntry b) =>
+        b.amount.compareTo(a.amount),
+  );
+
+  final double sumContrib = contributors.fold<double>(
+    0.0,
+    (double s, _NutrientContributorEntry e) => s + e.amount,
+  );
+  final double totalRef = spec.consumed > 0 ? spec.consumed : sumContrib;
+  final String consumedStr = spec.decimals == 0
+      ? spec.consumed.round().toString()
+      : spec.consumed.toStringAsFixed(spec.decimals);
+  final String targetStr = spec.decimals == 0
+      ? spec.target.round().toString()
+      : spec.target.toStringAsFixed(spec.decimals);
+  final int targetPct = spec.target > 0
+      ? ((spec.consumed / spec.target) * 100.0).round()
+      : 0;
+
+  return showMonoBottomSheet<void>(
+    context: context,
+    title: '${spec.label} Contributors',
+    subtitle:
+        '$consumedStr / $targetStr ${spec.unit} ($targetPct%) · Today\'s Top Contributors',
+    maxHeightFactor: 0.80,
+    builder: (BuildContext sheetContext) {
+      final MonoPalette mono = sheetContext.mono;
+      final Color barColor = mono.studioColors ? spec.color : mono.emphasis;
+      final double ratio =
+          spec.target > 0 ? (spec.consumed / spec.target) : 0.0;
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            MonoCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          'Today\'s Top Contributors',
+                          style: AppTypography.title(mono.primary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$consumedStr ${spec.unit} / $targetStr ${spec.unit}',
+                            style: AppTypography.monoNumber(
+                              barColor,
+                              size: 12.5,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 11,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _NutrientTargetBarPainter(
+                        ratio: ratio,
+                        fillColor: barColor,
+                        trackColor: mono.elevated,
+                        tickColor: mono.primary,
+                        borderColor: mono.border,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (contributors.isEmpty)
+              MonoCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.utensils,
+                      size: 40,
+                      iconSize: 15,
+                      accentColor: spec.color,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'No ${spec.label.toLowerCase()} contributors logged',
+                      style: AppTypography.title(mono.primary),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Log meals containing ${spec.label.toLowerCase()} to rank food sources and percentage shares.',
+                      style: AppTypography.caption(mono.secondary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              )
+            else ...<Widget>[
+              StudioSectionHeader(
+                title: 'Ranked Food Sources',
+                icon: FontAwesomeIcons.utensils,
+                trailing: Text(
+                  '${contributors.length} ${contributors.length == 1 ? 'item' : 'items'}',
+                  style: AppTypography.caption(mono.muted).copyWith(
+                    fontFeatures: AppTypography.tabularFigures,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (int idx = 0; idx < contributors.length; idx++) ...<Widget>[
+                Builder(
+                  builder: (BuildContext itemCtx) {
+                    final _NutrientContributorEntry entry = contributors[idx];
+                    final double sharePct = totalRef > 0
+                        ? (entry.amount / totalRef * 100.0).clamp(0.0, 100.0)
+                        : 0.0;
+                    final String amountStr = spec.decimals == 0
+                        ? entry.amount.round().toString()
+                        : entry.amount.toStringAsFixed(spec.decimals);
+                    final String hourStr =
+                        '${entry.log.hourSlot.toString().padLeft(2, '0')}:00';
+
+                    return MonoCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: mono.elevated,
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(
+                                    color: mono.border,
+                                    width: mono.borderWidth,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '${idx + 1}',
+                                  style: AppTypography.monoNumber(
+                                    barColor,
+                                    size: 11,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      entry.log.foodNameSnapshot,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.subtitle(mono.primary)
+                                          .copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      '${entry.log.quantityG.round()}g · $hourStr · ${entry.log.mealLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.caption(mono.secondary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                flex: 0,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: <Widget>[
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '$amountStr ${spec.unit}',
+                                        style: AppTypography.monoNumber(
+                                          mono.emphasis,
+                                          size: 13,
+                                          weight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '${sharePct.toStringAsFixed(0)}% share',
+                                        style: AppTypography.monoNumber(
+                                          mono.secondary,
+                                          size: 10.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: SizedBox(
+                              height: 5,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: <Widget>[
+                                  ColoredBox(color: mono.border),
+                                  FractionallySizedBox(
+                                    alignment: Alignment.centerLeft,
+                                    widthFactor:
+                                        (sharePct / 100.0).clamp(0.0, 1.0),
+                                    child: ColoredBox(color: barColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                if (idx < contributors.length - 1) const SizedBox(height: 8),
+              ],
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+double _extractNutrientFromLog(FoodLog log, String key) {
+  switch (key) {
+    case 'calories':
+      return log.calories;
+    case 'proteinG':
+      return log.proteinG;
+    case 'carbsG':
+      return log.carbsG;
+    case 'fatG':
+      return log.fatG;
+    case 'fiberG':
+      return log.fiberG;
+    default:
+      if (log.microsJson.isEmpty || log.microsJson == '{}') return 0.0;
+      try {
+        final Object? decoded = jsonDecode(log.microsJson);
+        if (decoded is Map<String, dynamic>) {
+          final Object? raw = decoded[key];
+          if (raw is num) return raw.toDouble();
+        }
+      } catch (_) {
+        // Ignore malformed custom micronutrient JSON safely.
+      }
+      return 0.0;
+  }
+}
+
+class _NutrientContributorEntry {
+  const _NutrientContributorEntry({
+    required this.log,
+    required this.amount,
+  });
+
+  final FoodLog log;
+  final double amount;
+}
+
 Future<void> _showCustomizePinnedSheet(BuildContext context, WidgetRef ref) {
   return showMonoBottomSheet<void>(
     context: context,
@@ -352,9 +676,9 @@ class _CustomizePinnedSheetContent extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'PINNED (${orderedPinned.length})',
-            style: AppTypography.microLabel(mono.secondary),
+          StudioSectionHeader(
+            title: 'Pinned (${orderedPinned.length})',
+            icon: FontAwesomeIcons.thumbtack,
           ),
           const SizedBox(height: 8),
           for (int i = 0; i < orderedPinned.length; i++) ...<Widget>[
@@ -396,9 +720,9 @@ class _CustomizePinnedSheetContent extends ConsumerWidget {
           ],
           if (unpinned.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
-            Text(
-              'AVAILABLE TO PIN (${unpinned.length})',
-              style: AppTypography.microLabel(mono.secondary),
+            StudioSectionHeader(
+              title: 'Available to Pin (${unpinned.length})',
+              icon: FontAwesomeIcons.plus,
             ),
             const SizedBox(height: 8),
             for (final String key in unpinned) ...<Widget>[
@@ -454,6 +778,7 @@ class _CustomizeNutrientTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final Color effectiveColor = mono.studioColors ? spec.color : mono.emphasis;
     final String targetStr = spec.decimals == 0
         ? spec.target.round().toString()
         : spec.target.toStringAsFixed(spec.decimals);
@@ -464,7 +789,9 @@ class _CustomizeNutrientTile extends StatelessWidget {
         color: mono.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isPinned ? spec.color.withValues(alpha: 0.45) : mono.border,
+          color: isPinned
+              ? effectiveColor.withValues(alpha: 0.45)
+              : mono.border,
           width: mono.borderWidth,
         ),
       ),
@@ -474,7 +801,7 @@ class _CustomizeNutrientTile extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: spec.color,
+              color: effectiveColor,
               shape: BoxShape.circle,
             ),
           ),

@@ -8,24 +8,28 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/haptic_service.dart';
+import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/features/nutrition/data/openfoodfacts_api.dart';
 import 'package:nutrofactor/features/nutrition/food_search_sheet.dart';
+import 'package:nutrofactor/features/nutrition/recipe_share_sheet.dart';
 
-/// Fullscreen monochromatic camera barcode scanner wired to local Drift cache
-/// and OpenFoodFacts API v2.
+/// Fullscreen monochromatic camera barcode & recipe QR scanner wired to local
+/// Drift cache, Recipe Share importer, and OpenFoodFacts API v2.
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
   const BarcodeScannerScreen({
     super.key,
     required this.dateKey,
     required this.hourSlot,
+    this.returnRawQrOnly = false,
   });
 
   final String dateKey;
   final int hourSlot;
+  final bool returnRawQrOnly;
 
   @override
   ConsumerState<BarcodeScannerScreen> createState() =>
@@ -89,6 +93,37 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
       await _scannerController.pause();
     } catch (_) {
       // Ignore pause errors if camera failed to initialize (e.g. emulator).
+    }
+
+    if (widget.returnRawQrOnly) {
+      if (mounted) {
+        Navigator.of(context).pop<String>(cleanCode);
+      }
+      return;
+    }
+
+    if (RecipeShareService.looksLikeSharePayload(cleanCode)) {
+      if (!mounted) return;
+      final FoodItem? imported = await showRecipeImportSheet(
+        context,
+        ref,
+        initialPayloadText: cleanCode,
+        dateKey: widget.dateKey,
+        hourSlot: widget.hourSlot,
+      );
+      if (!mounted) return;
+      if (imported != null) {
+        await showLogPortionSheet(
+          context,
+          ref,
+          item: imported,
+          dateKey: widget.dateKey,
+          hourSlot: widget.hourSlot,
+        );
+      }
+      if (!mounted) return;
+      await _resumeScanner();
+      return;
     }
 
     FoodItem? item;

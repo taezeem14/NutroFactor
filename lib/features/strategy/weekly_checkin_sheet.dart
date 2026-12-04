@@ -272,6 +272,8 @@ class _WeeklyCheckInSheetBodyState
         ),
       );
 
+      await ref.read(nutroActionsProvider).syncHomeWidget();
+
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -298,13 +300,16 @@ class _WeeklyCheckInSheetBodyState
               height: 28,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: mono.emphasis,
+                color: mono.studioColors
+                    ? mono.accentExpenditure
+                    : mono.emphasis,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               'Solving 14-day adaptive energy balance...',
               style: AppTypography.subtitle(mono.secondary),
+              textAlign: TextAlign.center,
             ),
           ],
         ),
@@ -319,12 +324,14 @@ class _WeeklyCheckInSheetBodyState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             MonoCard(
+              backgroundColor: mono.card,
               child: Row(
                 children: <Widget>[
-                  const FaBadge(
+                  FaBadge(
                     icon: FontAwesomeIcons.triangleExclamation,
                     size: 38,
                     iconSize: 15,
+                    accentColor: mono.accentFat,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -354,6 +361,11 @@ class _WeeklyCheckInSheetBodyState
     final TdeeUpdateResult tdeeResult = bundle.tdeeResult;
     final String unitSystem = bundle.profile.unitSystem;
     final String weightUnit = UnitFormatter.weightUnit(unitSystem);
+
+    final Color expAccent =
+        mono.studioColors ? mono.accentExpenditure : mono.emphasis;
+    final Color velAccent =
+        mono.studioColors ? mono.accentWeightTrend : mono.emphasis;
 
     final int tdeeDeltaRounded = rec.tdeeDelta.round();
     final String tdeeDeltaLabel = tdeeDeltaRounded == 0
@@ -395,16 +407,21 @@ class _WeeklyCheckInSheetBodyState
                 // 1. TDEE Shift Hero Card
                 MonoCard(
                   backgroundColor: mono.card,
+                  accentColor: mono.accentExpenditure,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
-                          Text(
-                            'ADAPTIVE EXPENDITURE SHIFT',
-                            style: AppTypography.microLabel(mono.secondary),
+                          Expanded(
+                            child: Text(
+                              'ADAPTIVE EXPENDITURE SHIFT',
+                              style: AppTypography.microLabel(mono.secondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
@@ -414,7 +431,9 @@ class _WeeklyCheckInSheetBodyState
                               color: mono.elevated,
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                color: mono.border,
+                                color: mono.studioColors
+                                    ? expAccent.withValues(alpha: 0.35)
+                                    : mono.border,
                                 width: mono.borderWidth,
                               ),
                             ),
@@ -424,13 +443,14 @@ class _WeeklyCheckInSheetBodyState
                                 FaIcon(
                                   FontAwesomeIcons.shieldHalved,
                                   size: 10,
-                                  color: mono.primary,
+                                  color: expAccent,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  '$confidencePct% CONFIDENCE',
-                                  style:
-                                      AppTypography.microLabel(mono.primary),
+                                  '$confidencePct% CONF',
+                                  style: AppTypography.microLabel(
+                                    mono.studioColors ? expAccent : mono.primary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -446,16 +466,19 @@ class _WeeklyCheckInSheetBodyState
                               children: <Widget>[
                                 Text(
                                   'PREVIOUS',
-                                  style:
-                                      AppTypography.microLabel(mono.muted),
+                                  style: AppTypography.microLabel(mono.muted),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  intFmt.format(rec.previousTdee.round()),
-                                  style: AppTypography.monoNumber(
-                                    mono.secondary,
-                                    size: 24,
-                                    weight: FontWeight.w600,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    intFmt.format(rec.previousTdee.round()),
+                                    style: AppTypography.monoNumber(
+                                      mono.secondary,
+                                      size: 24,
+                                      weight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 Text(
@@ -470,7 +493,7 @@ class _WeeklyCheckInSheetBodyState
                             child: FaIcon(
                               FontAwesomeIcons.arrowRightLong,
                               size: 16,
-                              color: mono.secondary,
+                              color: expAccent,
                             ),
                           ),
                           Expanded(
@@ -484,13 +507,17 @@ class _WeeklyCheckInSheetBodyState
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                RollingNumber(
-                                  value: rec.newTdee,
-                                  initialValue: rec.previousTdee,
-                                  style: AppTypography.monoNumber(
-                                    mono.emphasis,
-                                    size: 26,
-                                    weight: FontWeight.w700,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: RollingNumber(
+                                    value: rec.newTdee,
+                                    initialValue: rec.previousTdee,
+                                    style: AppTypography.monoNumber(
+                                      expAccent,
+                                      size: 26,
+                                      weight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                                 Text(
@@ -505,39 +532,57 @@ class _WeeklyCheckInSheetBodyState
                       const SizedBox(height: 14),
                       Row(
                         children: <Widget>[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mono.emphasis,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                FaIcon(
-                                  tdeeDeltaIcon,
-                                  size: 11,
-                                  color: mono.onEmphasis,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  tdeeDeltaLabel,
-                                  style: AppTypography.monoNumber(
-                                    mono.onEmphasis,
-                                    size: 12,
-                                    weight: FontWeight.w700,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: mono.studioColors
+                                    ? expAccent.withValues(alpha: 0.16)
+                                    : mono.emphasis,
+                                borderRadius: BorderRadius.circular(999),
+                                border: mono.studioColors
+                                    ? Border.all(
+                                        color: expAccent.withValues(alpha: 0.45),
+                                        width: mono.borderWidth,
+                                      )
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  FaIcon(
+                                    tdeeDeltaIcon,
+                                    size: 11,
+                                    color: mono.studioColors
+                                        ? expAccent
+                                        : mono.onEmphasis,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      tdeeDeltaLabel,
+                                      style: AppTypography.monoNumber(
+                                        mono.studioColors
+                                            ? expAccent
+                                            : mono.onEmphasis,
+                                        size: 12,
+                                        weight: FontWeight.w700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              '${tdeeResult.validNutritionDays} intake days · ${tdeeResult.weighInDays} weigh-ins',
+                              '${tdeeResult.validNutritionDays} intake · ${tdeeResult.weighInDays} weigh-ins',
                               textAlign: TextAlign.right,
                               style: AppTypography.caption(mono.secondary),
                               maxLines: 1,
@@ -554,19 +599,42 @@ class _WeeklyCheckInSheetBodyState
                 // 2. 14-Day Trend Weight Velocity vs Goal Rate
                 MonoCard(
                   backgroundColor: mono.card,
+                  accentColor: mono.accentWeightTrend,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
-                          Text(
-                            'TREND VELOCITY VS GOAL',
-                            style: AppTypography.microLabel(mono.secondary),
+                          Expanded(
+                            child: Text(
+                              'TREND VELOCITY VS GOAL',
+                              style: AppTypography.microLabel(mono.secondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          Text(
-                            velocityStatus.toUpperCase(),
-                            style: AppTypography.microLabel(mono.emphasis),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: velAccent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: velAccent.withValues(alpha: 0.35),
+                                  width: mono.borderWidth,
+                                ),
+                              ),
+                              child: Text(
+                                velocityStatus.toUpperCase(),
+                                style: AppTypography.microLabel(velAccent),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -578,6 +646,7 @@ class _WeeklyCheckInSheetBodyState
                               label: 'ACTUAL PACE',
                               value:
                                   '${actualVelDisplay > 0 ? '+' : ''}${actualVelDisplay.toStringAsFixed(2)} $weightUnit/wk',
+                              accentColor: velAccent,
                               emphasis: true,
                               mono: mono,
                             ),
@@ -588,6 +657,7 @@ class _WeeklyCheckInSheetBodyState
                               label: 'GOAL RATE',
                               value:
                                   '${targetVelDisplay > 0 ? '+' : ''}${targetVelDisplay.toStringAsFixed(2)} $weightUnit/wk',
+                              accentColor: mono.primary,
                               emphasis: false,
                               mono: mono,
                             ),
@@ -602,15 +672,32 @@ class _WeeklyCheckInSheetBodyState
                       ),
                       const SizedBox(height: 10),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
-                          Text(
-                            '14d Avg Intake: ${tdeeResult.rolling14dIntakeKcal > 0 ? '${intFmt.format(tdeeResult.rolling14dIntakeKcal.round())} kcal' : '—'}',
-                            style: AppTypography.caption(mono.secondary),
+                          Expanded(
+                            child: Text(
+                              '14d Avg: ${tdeeResult.rolling14dIntakeKcal > 0 ? '${intFmt.format(tdeeResult.rolling14dIntakeKcal.round())} kcal' : '—'}',
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 11.5,
+                                weight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          Text(
-                            '14d Trend: ${rolling14dDeltaDisplay > 0 ? '+' : ''}${rolling14dDeltaDisplay.toStringAsFixed(2)} $weightUnit',
-                            style: AppTypography.caption(mono.secondary),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '14d Shift: ${rolling14dDeltaDisplay > 0 ? '+' : ''}${rolling14dDeltaDisplay.toStringAsFixed(2)} $weightUnit',
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 11.5,
+                                weight: FontWeight.w500,
+                              ),
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
@@ -651,7 +738,7 @@ class _WeeklyCheckInSheetBodyState
                       FaIcon(
                         FontAwesomeIcons.shieldHalved,
                         size: 12,
-                        color: mono.primary,
+                        color: expAccent,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -668,20 +755,26 @@ class _WeeklyCheckInSheetBodyState
                 // 4. Science Rationale Card
                 MonoCard(
                   backgroundColor: mono.card,
+                  accentColor: mono.accentProtein,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          const FaBadge(
+                          FaBadge(
                             icon: FontAwesomeIcons.flask,
                             size: 32,
                             iconSize: 13,
+                            accentColor: mono.accentProtein,
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            'COACHING RATIONALE',
-                            style: AppTypography.microLabel(mono.primary),
+                          Expanded(
+                            child: Text(
+                              'COACHING RATIONALE',
+                              style: AppTypography.microLabel(mono.primary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
@@ -724,18 +817,21 @@ class _WeeklyCheckInSheetBodyState
                             color: mono.onEmphasis,
                           ),
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            FaIcon(
-                              FontAwesomeIcons.check,
-                              size: 14,
-                              color: mono.onEmphasis,
-                            ),
-                            const SizedBox(width: 10),
-                            const Text('Accept & Apply Check-In'),
-                          ],
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              FaIcon(
+                                FontAwesomeIcons.check,
+                                size: 14,
+                                color: mono.onEmphasis,
+                              ),
+                              const SizedBox(width: 10),
+                              const Text('Accept & Apply Check-In'),
+                            ],
+                          ),
                         ),
                 ),
               ),
@@ -749,7 +845,11 @@ class _WeeklyCheckInSheetBodyState
                           HapticService.light();
                           Navigator.of(context).pop(false);
                         },
-                  child: const Text('Keep Current Targets'),
+                  child: const Text(
+                    'Keep Current Targets',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
@@ -782,12 +882,14 @@ class _VelocityStatTile extends StatelessWidget {
   const _VelocityStatTile({
     required this.label,
     required this.value,
+    required this.accentColor,
     required this.emphasis,
     required this.mono,
   });
 
   final String label;
   final String value;
+  final Color accentColor;
   final bool emphasis;
   final MonoPalette mono;
 
@@ -799,24 +901,33 @@ class _VelocityStatTile extends StatelessWidget {
         color: mono.elevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: emphasis ? mono.primary.withValues(alpha: 0.35) : mono.border,
+          color: emphasis
+              ? accentColor.withValues(alpha: 0.42)
+              : mono.border,
           width: mono.borderWidth,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: AppTypography.microLabel(mono.secondary)),
-          const SizedBox(height: 4),
           Text(
-            value,
-            style: AppTypography.monoNumber(
-              emphasis ? mono.emphasis : mono.primary,
-              size: 15,
-              weight: FontWeight.w700,
-            ),
+            label,
+            style: AppTypography.microLabel(mono.secondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                emphasis ? accentColor : mono.primary,
+                size: 15,
+                weight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -842,6 +953,14 @@ class _TargetComparisonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NumberFormat intFmt = NumberFormat('#,##0', 'en_US');
+    final Color expAccent =
+        mono.studioColors ? mono.accentExpenditure : mono.emphasis;
+    final Color proteinColor =
+        mono.studioColors ? mono.accentProtein : mono.primary;
+    final Color carbsColor =
+        mono.studioColors ? mono.accentCarbs : mono.primary;
+    final Color fatColor = mono.studioColors ? mono.accentFat : mono.primary;
+
     final int? kcalDelta = baselineTargets == null
         ? null
         : targets.calories - baselineTargets!.calories;
@@ -857,7 +976,12 @@ class _TargetComparisonCard extends StatelessWidget {
 
     return MonoCard(
       backgroundColor: highlighted ? mono.elevated : mono.card,
-      borderColor: highlighted ? mono.emphasis : mono.border,
+      accentColor: highlighted ? mono.accentExpenditure : null,
+      borderColor: highlighted
+          ? (mono.studioColors
+              ? expAccent.withValues(alpha: 0.55)
+              : mono.emphasis)
+          : mono.border,
       borderWidth: highlighted ? (mono.borderWidth + 0.4) : mono.borderWidth,
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -866,27 +990,41 @@ class _TargetComparisonCard extends StatelessWidget {
           Text(
             header,
             style: AppTypography.microLabel(
-              highlighted ? mono.emphasis : mono.secondary,
+              highlighted ? expAccent : mono.secondary,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 10),
-          Text(
-            '${intFmt.format(targets.calories)} kcal',
-            style: AppTypography.monoNumber(
-              highlighted ? mono.emphasis : mono.primary,
-              size: 19,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${intFmt.format(targets.calories)} kcal',
+              style: AppTypography.monoNumber(
+                highlighted ? mono.emphasis : mono.primary,
+                size: 19,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
           if (kcalDelta != null)
             Text(
               _formatDelta(kcalDelta, 'kcal'),
-              style: AppTypography.caption(mono.secondary),
+              style: AppTypography.monoNumber(
+                mono.secondary,
+                size: 11,
+                weight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             )
           else
             Text(
               'Active baseline',
               style: AppTypography.caption(mono.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           const SizedBox(height: 12),
           Divider(
@@ -899,6 +1037,7 @@ class _TargetComparisonCard extends StatelessWidget {
             label: 'Protein',
             value: '${targets.proteinG}g',
             delta: proteinDelta == null ? null : _formatDelta(proteinDelta, 'g'),
+            dotColor: proteinColor,
             highlighted: highlighted,
             mono: mono,
           ),
@@ -907,6 +1046,7 @@ class _TargetComparisonCard extends StatelessWidget {
             label: 'Carbs',
             value: '${targets.carbsG}g',
             delta: carbsDelta == null ? null : _formatDelta(carbsDelta, 'g'),
+            dotColor: carbsColor,
             highlighted: highlighted,
             mono: mono,
           ),
@@ -915,6 +1055,7 @@ class _TargetComparisonCard extends StatelessWidget {
             label: 'Fat',
             value: '${targets.fatG}g',
             delta: fatDelta == null ? null : _formatDelta(fatDelta, 'g'),
+            dotColor: fatColor,
             highlighted: highlighted,
             mono: mono,
           ),
@@ -934,6 +1075,7 @@ class _MacroDiffRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.delta,
+    required this.dotColor,
     required this.highlighted,
     required this.mono,
   });
@@ -941,6 +1083,7 @@ class _MacroDiffRow extends StatelessWidget {
   final String label;
   final String value;
   final String? delta;
+  final Color dotColor;
   final bool highlighted;
   final MonoPalette mono;
 
@@ -948,27 +1091,54 @@ class _MacroDiffRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: dotColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 5),
         Expanded(
           child: Text(
             label,
             style: AppTypography.caption(mono.secondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        Text(
-          value,
-          style: AppTypography.monoNumber(
-            highlighted ? mono.emphasis : mono.primary,
-            size: 13,
-            weight: FontWeight.w700,
+        const SizedBox(width: 4),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  value,
+                  style: AppTypography.monoNumber(
+                    highlighted ? mono.emphasis : mono.primary,
+                    size: 13,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+                if (delta != null && delta != 'No change') ...<Widget>[
+                  const SizedBox(width: 4),
+                  Text(
+                    delta!,
+                    style: AppTypography.monoNumber(
+                      mono.secondary,
+                      size: 11,
+                      weight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
-        if (delta != null && delta != 'No change') ...<Widget>[
-          const SizedBox(width: 5),
-          Text(
-            delta!,
-            style: AppTypography.caption(mono.secondary),
-          ),
-        ],
       ],
     );
   }

@@ -131,6 +131,7 @@ class BodyMetricsScreen extends ConsumerWidget {
         ref.watch(bodyMeasurementsStreamProvider);
 
     return Scaffold(
+      backgroundColor: mono.canvas,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Center(
@@ -223,15 +224,17 @@ class BodyMetricsScreen extends ConsumerWidget {
               // Hero US Navy Body Fat % Card
               MonoCard(
                 elevated: true,
+                accentColor: mono.accentWeightTrend,
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        const FaBadge(
+                        FaBadge(
                           icon: FontAwesomeIcons.rulerCombined,
                           inverted: true,
+                          accentColor: mono.accentWeightTrend,
                           size: 38,
                           iconSize: 16,
                         ),
@@ -274,19 +277,26 @@ class BodyMetricsScreen extends ConsumerWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
-                        if (latestBf != null)
-                          RollingNumber(
-                            value: latestBf,
-                            decimals: 1,
-                            suffix: '%',
-                            useCommas: false,
-                            style: AppTypography.displayHero(mono.emphasis),
-                          )
-                        else
-                          Text(
-                            '--.-%',
-                            style: AppTypography.displayHero(mono.muted),
+                        Flexible(
+                          flex: 0,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: latestBf != null
+                                ? RollingNumber(
+                                    value: latestBf,
+                                    decimals: 1,
+                                    suffix: '%',
+                                    useCommas: false,
+                                    style:
+                                        AppTypography.displayHero(mono.emphasis),
+                                  )
+                                : Text(
+                                    '--.-%',
+                                    style: AppTypography.displayHero(mono.muted),
+                                  ),
                           ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Padding(
@@ -376,9 +386,17 @@ class BodyMetricsScreen extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Text(
-                    '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
-                    style: AppTypography.caption(mono.secondary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}',
+                      style: AppTypography.monoNumber(
+                        mono.secondary,
+                        size: 11,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -480,6 +498,7 @@ class BodyMetricsScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 tooltip: 'Edit',
+                                visualDensity: VisualDensity.compact,
                                 onPressed: () =>
                                     _openLogSheet(context, initial: entry),
                                 icon: FaIcon(
@@ -490,6 +509,7 @@ class BodyMetricsScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 tooltip: 'Delete',
+                                visualDensity: VisualDensity.compact,
                                 onPressed: () =>
                                     _confirmDelete(context, ref, entry),
                                 icon: FaIcon(
@@ -810,30 +830,18 @@ class _TapeComparisonSectionState extends State<_TapeComparisonSection> {
       children: <Widget>[
         // Comparison Header Card
         MonoCard(
+          accentColor: mono.accentWeightTrend,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: mono.accentWeightTrend.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: mono.accentWeightTrend.withValues(alpha: 0.34),
-                        width: mono.borderWidth,
-                      ),
-                    ),
-                    child: Center(
-                      child: FaIcon(
-                        FontAwesomeIcons.rulerHorizontal,
-                        size: 14,
-                        color: mono.accentWeightTrend,
-                      ),
-                    ),
+                  FaBadge(
+                    icon: FontAwesomeIcons.rulerHorizontal,
+                    size: 34,
+                    iconSize: 14,
+                    accentColor: mono.accentWeightTrend,
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -1707,12 +1715,16 @@ class _LogMeasurementsSheetState extends ConsumerState<_LogMeasurementsSheet> {
                         style: AppTypography.microLabel(mono.muted),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        previewBf != null
-                            ? '${previewBf.toStringAsFixed(1)}%'
-                            : '--.-%',
-                        style: AppTypography.displayMetric(
-                          previewBf != null ? mono.emphasis : mono.muted,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          previewBf != null
+                              ? '${previewBf.toStringAsFixed(1)}%'
+                              : '--.-%',
+                          style: AppTypography.displayMetric(
+                            previewBf != null ? mono.emphasis : mono.muted,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),

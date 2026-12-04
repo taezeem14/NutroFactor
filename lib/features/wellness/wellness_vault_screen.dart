@@ -14,13 +14,14 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/unit_formatter.dart';
 import '../../core/widgets/fa_badge.dart';
 import '../../core/widgets/mono_card.dart';
+import '../../core/widgets/studio_chrome.dart';
 import 'body_metrics_screen.dart';
 import 'fasting_timer_card.dart';
 import 'photo_vault_screen.dart';
 import 'settings_screen.dart';
 
 /// Main Wellness & Vault tab combining the live intermittent fasting dial,
-/// 8-site body measurements & photo vault navigation tiles, daily biofeedback
+/// 11-site body measurements & photo vault navigation tiles, daily biofeedback
 /// & supplement tracker, and local data backup shortcuts.
 class WellnessVaultScreen extends ConsumerStatefulWidget {
   const WellnessVaultScreen({super.key});
@@ -150,32 +151,24 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
         : null;
     final int photoCount = _countExistingVaultPhotos(measurements);
 
+    final Color weightTrendTint =
+        mono.studioColors ? mono.accentWeightTrend : mono.emphasis;
+    final Color vaultTint =
+        mono.studioColors ? mono.accentCarbs : mono.emphasis;
+
     return Scaffold(
+      backgroundColor: mono.canvas,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
           children: <Widget>[
-            // Header Row
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'WELLNESS & VAULT',
-                        style: AppTypography.microLabel(mono.muted),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Biofeedback & Privacy',
-                        style: AppTypography.headline(mono.primary).copyWith(
-                          fontSize: 22,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            // Unified Studio Header
+            StudioPageHeader(
+              eyebrow: 'WELLNESS & VAULT',
+              title: 'Biofeedback & Privacy',
+              icon: FontAwesomeIcons.heartPulse,
+              accentColor: mono.accentHydration,
+              actions: <Widget>[
                 FaBadge(
                   icon: FontAwesomeIcons.gear,
                   size: 40,
@@ -199,6 +192,7 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                 children: <Widget>[
                   Expanded(
                     child: MonoCard(
+                      accentColor: mono.accentWeightTrend,
                       padding: const EdgeInsets.all(15),
                       onTap: _openBodyMetrics,
                       child: Column(
@@ -207,10 +201,11 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: <Widget>[
-                              const FaBadge(
+                              FaBadge(
                                 icon: FontAwesomeIcons.rulerCombined,
                                 size: 36,
                                 iconSize: 15,
+                                accentColor: mono.accentWeightTrend,
                               ),
                               FaIcon(
                                 FontAwesomeIcons.chevronRight,
@@ -222,26 +217,36 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                           const SizedBox(height: 14),
                           Text(
                             'Body Metrics',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.title(mono.primary).copyWith(
                               fontSize: 15,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            latestBf != null
-                                ? '${latestBf.toStringAsFixed(1)}% Navy BF'
-                                : 'US Navy BF%',
-                            style: AppTypography.monoNumber(
-                              latestBf != null ? mono.emphasis : mono.secondary,
-                              size: 16,
-                              weight: FontWeight.w700,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              latestBf != null
+                                  ? '${latestBf.toStringAsFixed(1)}% Navy BF'
+                                  : 'US Navy BF%',
+                              style: AppTypography.monoNumber(
+                                latestBf != null
+                                    ? weightTrendTint
+                                    : mono.secondary,
+                                size: 16,
+                                weight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             latestMetrics?.waistCm != null
                                 ? 'Waist ${UnitFormatter.formatLength(latestMetrics!.waistCm!, unitSystem)}'
-                                : 'Log 8 tape sites',
+                                : 'Log 11 tape sites',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption(mono.secondary),
                           ),
                         ],
@@ -251,6 +256,7 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: MonoCard(
+                      accentColor: mono.accentCarbs,
                       padding: const EdgeInsets.all(15),
                       onTap: _openPhotoVault,
                       child: Column(
@@ -264,6 +270,7 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                                     ? FontAwesomeIcons.lock
                                     : FontAwesomeIcons.cameraRetro,
                                 inverted: hasPin,
+                                accentColor: mono.accentCarbs,
                                 size: 36,
                                 iconSize: 15,
                               ),
@@ -277,22 +284,30 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
                           const SizedBox(height: 14),
                           Text(
                             'Photo Vault',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.title(mono.primary).copyWith(
                               fontSize: 15,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            '$photoCount ${photoCount == 1 ? 'Photo' : 'Photos'}',
-                            style: AppTypography.monoNumber(
-                              mono.emphasis,
-                              size: 16,
-                              weight: FontWeight.w700,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '$photoCount ${photoCount == 1 ? 'Photo' : 'Photos'}',
+                              style: AppTypography.monoNumber(
+                                vaultTint,
+                                size: 16,
+                                weight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             hasPin ? 'PIN Locked · Local' : 'Unlocked · Local',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption(mono.secondary),
                           ),
                         ],
@@ -311,43 +326,46 @@ class _WellnessVaultScreenState extends ConsumerState<WellnessVaultScreen> {
             const SizedBox(height: 16),
 
             // 4. Quick Data Backup & Settings Strip
-            Text(
-              'LOCAL DATA OWNERSHIP & PREFERENCES',
-              style: AppTypography.microLabel(mono.muted),
+            const StudioSectionHeader(
+              title: 'LOCAL DATA OWNERSHIP & PREFERENCES',
+              icon: FontAwesomeIcons.database,
             ),
             const SizedBox(height: 8),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _QuickActionTile(
-                    icon: FontAwesomeIcons.fileExport,
-                    label: 'JSON Backup',
-                    sublabel: 'All 11 tables',
-                    busy: _exporting,
-                    onTap: _quickExportJson,
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: FontAwesomeIcons.fileExport,
+                      label: 'JSON Backup',
+                      sublabel: 'All 11 tables',
+                      busy: _exporting,
+                      onTap: _quickExportJson,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickActionTile(
-                    icon: FontAwesomeIcons.fileCsv,
-                    label: 'CSV Logs',
-                    sublabel: 'Spreadsheets',
-                    busy: _exporting,
-                    onTap: _quickExportCsv,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: FontAwesomeIcons.fileCsv,
+                      label: 'CSV Logs',
+                      sublabel: 'Spreadsheets',
+                      busy: _exporting,
+                      onTap: _quickExportCsv,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickActionTile(
-                    icon: FontAwesomeIcons.sliders,
-                    label: 'Settings',
-                    sublabel: 'PIN & Alerts',
-                    busy: false,
-                    onTap: _openSettings,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: FontAwesomeIcons.sliders,
+                      label: 'Settings',
+                      sublabel: 'PIN & Alerts',
+                      busy: false,
+                      onTap: _openSettings,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -496,6 +514,7 @@ class _DailyBiofeedbackCardState extends ConsumerState<_DailyBiofeedbackCard> {
         (omega3 ? 1 : 0);
 
     return MonoCard(
+      accentColor: mono.accentHydration,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -503,10 +522,11 @@ class _DailyBiofeedbackCardState extends ConsumerState<_DailyBiofeedbackCard> {
           // Header
           Row(
             children: <Widget>[
-              const FaBadge(
+              FaBadge(
                 icon: FontAwesomeIcons.capsules,
                 size: 36,
                 iconSize: 15,
+                accentColor: mono.accentHydration,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -515,33 +535,42 @@ class _DailyBiofeedbackCardState extends ConsumerState<_DailyBiofeedbackCard> {
                   children: <Widget>[
                     Text(
                       'DAILY BIOFEEDBACK & SUPPLEMENTS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.muted),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _formatDayHeading(dateKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.title(mono.primary),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: suppsChecked == 4 ? mono.emphasis : mono.elevated,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: suppsChecked == 4 ? mono.emphasis : mono.border,
-                    width: mono.borderWidth,
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: suppsChecked == 4 ? mono.emphasis : mono.elevated,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: suppsChecked == 4 ? mono.emphasis : mono.border,
+                      width: mono.borderWidth,
+                    ),
                   ),
-                ),
-                child: Text(
-                  '$suppsChecked/4 Stack',
-                  style: AppTypography.caption(
-                    suppsChecked == 4 ? mono.onEmphasis : mono.primary,
-                  ).copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: AppTypography.tabularFigures,
+                  child: Text(
+                    '$suppsChecked/4 Stack',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.monoNumber(
+                      suppsChecked == 4 ? mono.onEmphasis : mono.primary,
+                      size: 11,
+                      weight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -557,7 +586,7 @@ class _DailyBiofeedbackCardState extends ConsumerState<_DailyBiofeedbackCard> {
             crossAxisCount: 2,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 3.0,
+            childAspectRatio: 2.75,
             children: <Widget>[
               _SupplementToggleTile(
                 label: 'Creatine',
@@ -818,20 +847,31 @@ class _BioSliderRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                FaIcon(icon, size: 12, color: mono.secondary),
-                const SizedBox(width: 8),
-                Text(label, style: AppTypography.subtitle(mono.primary)),
-              ],
+            FaIcon(icon, size: 12, color: mono.secondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.subtitle(mono.primary),
+              ),
             ),
-            Text(
-              valueText,
-              style: AppTypography.caption(mono.emphasis).copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: AppTypography.tabularFigures,
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  valueText,
+                  maxLines: 1,
+                  style: AppTypography.monoNumber(
+                    mono.emphasis,
+                    size: 12,
+                    weight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],

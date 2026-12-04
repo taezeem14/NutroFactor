@@ -166,6 +166,7 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
         );
       }
       await ref.read(nutroActionsProvider).refreshExpenditure();
+      await ref.read(nutroActionsProvider).syncHomeWidget();
       HapticService.medium();
       if (mounted) {
         Navigator.of(context).pop();
@@ -221,7 +222,9 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
                     child: FaIcon(
                       FontAwesomeIcons.wandMagicSparkles,
                       size: 15,
-                      color: mono.emphasis,
+                      color: mono.studioColors
+                          ? mono.accentWeightTrend
+                          : mono.emphasis,
                     ),
                   ),
                   suffixIcon: _inputCtrl.text.isNotEmpty
@@ -274,7 +277,9 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
                           FaIcon(
                             FontAwesomeIcons.wandMagicSparkles,
                             size: 10,
-                            color: mono.secondary,
+                            color: mono.studioColors
+                                ? mono.accentWeightTrend
+                                : mono.secondary,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
@@ -371,11 +376,15 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
               else ...<Widget>[
                 Row(
                   children: <Widget>[
-                    Text(
-                      'PARSED BREAKDOWN (${_items.length})',
-                      style: AppTypography.microLabel(mono.secondary),
+                    Expanded(
+                      child: Text(
+                        'PARSED BREAKDOWN (${_items.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.microLabel(mono.secondary),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       '${matchedItems.length} matched',
                       style: AppTypography.caption(mono.secondary),
@@ -438,6 +447,7 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
               Row(
                 children: <Widget>[
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: <Widget>[
@@ -445,7 +455,9 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
                         value: totalKcal,
                         decimals: 0,
                         style: AppTypography.monoNumber(
-                          mono.emphasis,
+                          mono.studioColors
+                              ? mono.accentExpenditure
+                              : mono.emphasis,
                           size: 22,
                           weight: FontWeight.w700,
                         ),
@@ -454,13 +466,57 @@ class _AiMealParserBodyState extends ConsumerState<_AiMealParserBody> {
                       Text('kcal', style: AppTypography.caption(mono.secondary)),
                     ],
                   ),
-                  const Spacer(),
-                  Text(
-                    'P ${totalP.toStringAsFixed(0)}g · C ${totalC.toStringAsFixed(0)}g · F ${totalF.toStringAsFixed(0)}g',
-                    style: AppTypography.monoNumber(
-                      mono.primary,
-                      size: 12,
-                      weight: FontWeight.w600,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            _MacroDot(color: mono.accentProtein),
+                            const SizedBox(width: 4),
+                            Text(
+                              'P ${totalP.toStringAsFixed(0)}g',
+                              style: AppTypography.monoNumber(
+                                mono.primary,
+                                size: 12,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              ' · ',
+                              style: AppTypography.caption(mono.muted),
+                            ),
+                            _MacroDot(color: mono.accentCarbs),
+                            const SizedBox(width: 4),
+                            Text(
+                              'C ${totalC.toStringAsFixed(0)}g',
+                              style: AppTypography.monoNumber(
+                                mono.primary,
+                                size: 12,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              ' · ',
+                              style: AppTypography.caption(mono.muted),
+                            ),
+                            _MacroDot(color: mono.accentFat),
+                            const SizedBox(width: 4),
+                            Text(
+                              'F ${totalF.toStringAsFixed(0)}g',
+                              style: AppTypography.monoNumber(
+                                mono.primary,
+                                size: 12,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -552,6 +608,7 @@ class _ParsedItemCardState extends State<_ParsedItemCard> {
     return MonoCard(
       padding: const EdgeInsets.all(12),
       backgroundColor: mono.card,
+      accentColor: matched != null ? mono.accentCarbs : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -590,7 +647,9 @@ class _ParsedItemCardState extends State<_ParsedItemCard> {
                             child: Text(
                               '${(item.confidence * 100).round()}%',
                               style: AppTypography.monoNumber(
-                                mono.secondary,
+                                mono.studioColors
+                                    ? mono.accentCarbs
+                                    : mono.secondary,
                                 size: 9.5,
                               ),
                             ),
@@ -627,22 +686,64 @@ class _ParsedItemCardState extends State<_ParsedItemCard> {
               ),
               const SizedBox(width: 8),
               if (matched != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    Text(
-                      '${item.calories.round()} kcal',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 14,
-                        weight: FontWeight.w700,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Text(
+                        '${item.calories.round()} kcal',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.monoNumber(
+                          mono.studioColors
+                              ? mono.accentExpenditure
+                              : mono.emphasis,
+                          size: 14,
+                          weight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'P${item.proteinG.round()} C${item.carbsG.round()} F${item.fatG.round()}',
-                      style: AppTypography.caption(mono.secondary),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            _MacroDot(color: mono.accentProtein),
+                            const SizedBox(width: 3),
+                            Text(
+                              'P${item.proteinG.round()}',
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 10.5,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            _MacroDot(color: mono.accentCarbs),
+                            const SizedBox(width: 3),
+                            Text(
+                              'C${item.carbsG.round()}',
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 10.5,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            _MacroDot(color: mono.accentFat),
+                            const SizedBox(width: 3),
+                            Text(
+                              'F${item.fatG.round()}',
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 10.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
@@ -702,13 +803,20 @@ class _ParsedItemCardState extends State<_ParsedItemCard> {
                   widget.onAdjustGrams((item.grams + 10.0).clamp(1.0, 5000.0));
                 },
               ),
-              const Spacer(),
-              GestureDetector(
-                onTap: widget.onManualPick,
-                child: Text(
-                  'Swap food',
-                  style: AppTypography.caption(mono.primary)
-                      .copyWith(decoration: TextDecoration.underline),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: widget.onManualPick,
+                    child: Text(
+                      'Swap food',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.primary)
+                          .copyWith(decoration: TextDecoration.underline),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -862,6 +970,8 @@ class _CatalogMatchPickerState extends ConsumerState<_CatalogMatchPicker> {
                                 const SizedBox(height: 2),
                                 Text(
                                   '${f.kcalPer100g.round()} kcal / 100g · P ${f.proteinPer100g.round()}g · C ${f.carbsPer100g.round()}g · F ${f.fatPer100g.round()}g',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption(mono.secondary),
                                 ),
                               ],
@@ -907,6 +1017,24 @@ class _GramAdjustChip extends StatelessWidget {
           style: AppTypography.caption(mono.primary)
               .copyWith(fontWeight: FontWeight.w600),
         ),
+      ),
+    );
+  }
+}
+
+class _MacroDot extends StatelessWidget {
+  const _MacroDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
       ),
     );
   }

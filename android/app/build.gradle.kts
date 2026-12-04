@@ -28,11 +28,27 @@ android {
         multiDexEnabled = true
     }
 
+    signingConfigs {
+        create("ciRelease") {
+            val ksPath = System.getenv("NUTRO_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("NUTRO_KEYSTORE_PASS") ?: ""
+                keyAlias = System.getenv("NUTRO_KEY_ALIAS") ?: "nutrofactor"
+                keyPassword = System.getenv("NUTRO_KEY_PASS") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with debug keys for open-source automated CI builds
-            // so anyone can sideload release APKs directly from GitHub Releases.
-            signingConfig = signingConfigs.getByName("debug")
+            val hasCiKeystore = !System.getenv("NUTRO_KEYSTORE_PATH").isNullOrBlank()
+            signingConfig = if (hasCiKeystore) {
+                signingConfigs.getByName("ciRelease")
+            } else {
+                // Fallback to local debug signing when forked/built locally without CI secrets.
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }

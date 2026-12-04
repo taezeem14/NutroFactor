@@ -10,9 +10,12 @@ import 'package:nutrofactor/core/services/haptic_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/utils/unit_formatter.dart';
+import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/dashboard/widgets/configure_dashboard_sheet.dart';
 import 'package:nutrofactor/features/dashboard/widgets/dashboard_range_providers.dart';
+import 'package:nutrofactor/features/dashboard/widgets/weekly_recap_sheet.dart';
 import 'package:nutrofactor/features/expenditure/tdee_engine.dart';
 
 /// 2x2 Studio mini-sparkline telemetry grid summarizing 7-day Expenditure,
@@ -130,47 +133,54 @@ class InsightsGridCard extends ConsumerWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
+              FaBadge(
+                icon: FontAwesomeIcons.chartLine,
+                size: 32,
+                iconSize: 13,
+                accentColor: mono.accentWeightTrend,
+              ),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Insights & Analytics',
-                  style: AppTypography.title(mono.primary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Insights & Analytics',
+                      style: AppTypography.title(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '7-day Studio telemetry',
+                      style: AppTypography.caption(mono.secondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              StudioActionPill(
+                label: 'Weekly Recap',
+                icon: FontAwesomeIcons.calendarCheck,
+                accentColor: mono.accentWeightTrend,
+                onTap: () {
+                  HapticService.light();
+                  showWeeklyRecapSheet(context, ref);
+                },
+              ),
+              StudioActionPill(
+                label: 'See All',
+                icon: FontAwesomeIcons.chevronRight,
                 onTap: () => _openAnalytics(ref),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: mono.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: mono.border,
-                      width: mono.borderWidth,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        'See All',
-                        style: AppTypography.caption(mono.primary).copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      FaIcon(
-                        FontAwesomeIcons.chevronRight,
-                        size: 9,
-                        color: mono.secondary,
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),
@@ -187,7 +197,9 @@ class InsightsGridCard extends ConsumerWidget {
                   sparkline: CustomPaint(
                     painter: _LineSparklinePainter(
                       values: expSeries,
-                      lineColor: mono.accentExpenditure,
+                      lineColor: mono.studioColors
+                          ? mono.accentExpenditure
+                          : mono.emphasis,
                       fillUnder: true,
                     ),
                     child: const SizedBox.expand(),
@@ -208,7 +220,9 @@ class InsightsGridCard extends ConsumerWidget {
                     painter: _WeightSparklinePainter(
                       trendValues: trendSeries,
                       rawValues: rawWeightSeries,
-                      lineColor: mono.accentWeightTrend,
+                      lineColor: mono.studioColors
+                          ? mono.accentWeightTrend
+                          : mono.emphasis,
                       dotColor: mono.primary,
                     ),
                     child: const SizedBox.expand(),
@@ -230,7 +244,9 @@ class InsightsGridCard extends ConsumerWidget {
                   sparkline: CustomPaint(
                     painter: _BarSparklinePainter(
                       values: stepsSeries,
-                      barColor: mono.accentSteps,
+                      barColor: mono.studioColors
+                          ? mono.accentSteps
+                          : mono.emphasis,
                       trackColor: mono.border,
                     ),
                     child: const SizedBox.expand(),
@@ -251,7 +267,9 @@ class InsightsGridCard extends ConsumerWidget {
                   sparkline: CustomPaint(
                     painter: _LineSparklinePainter(
                       values: waterSeries,
-                      lineColor: mono.accentHydration,
+                      lineColor: mono.studioColors
+                          ? mono.accentHydration
+                          : mono.emphasis,
                       fillUnder: true,
                     ),
                     child: const SizedBox.expand(),
@@ -273,7 +291,11 @@ class InsightsGridCard extends ConsumerWidget {
                 size: 12,
                 color: mono.primary,
               ),
-              label: const Text('Add or Remove Insights'),
+              label: const Text(
+                'Add or Remove Insights',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 40),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -307,6 +329,8 @@ class _InsightMiniTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
     final BorderRadius radius = BorderRadius.circular(14);
+    final Color effectiveAccent =
+        mono.studioColors ? accentColor : mono.emphasis;
 
     return Material(
       color: Colors.transparent,
@@ -321,7 +345,7 @@ class _InsightMiniTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          splashColor: accentColor.withValues(alpha: 0.1),
+          splashColor: effectiveAccent.withValues(alpha: 0.1),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -333,7 +357,7 @@ class _InsightMiniTile extends StatelessWidget {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: accentColor,
+                        color: effectiveAccent,
                         shape: BoxShape.circle,
                       ),
                     ),

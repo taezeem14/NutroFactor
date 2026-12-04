@@ -151,32 +151,23 @@ class _CardAccentPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    final Rect glowRect = Rect.fromLTWH(0, 0, size.width, 28);
-    final Paint glowPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          color.withValues(alpha: 0.06),
-          color.withValues(alpha: 0.0),
-        ],
-      ).createShader(glowRect);
-    canvas.drawRect(glowRect, glowPaint);
+    // Restrained studio corner hairline along the top-left curve edge so cards
+    // stay matte and scientific without neon glows or heavy AI gradients.
+    final Paint barPaint = Paint()
+      ..color = color.withValues(alpha: 0.72)
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
 
-    final Rect lineRect = Rect.fromLTWH(0, 0, size.width, 2.0);
-    final Paint linePaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        stops: const <double>[0.04, 0.25, 0.75, 0.96],
-        colors: <Color>[
-          color.withValues(alpha: 0.0),
-          color.withValues(alpha: 0.78),
-          color.withValues(alpha: 0.78),
-          color.withValues(alpha: 0.0),
-        ],
-      ).createShader(lineRect);
-    canvas.drawRect(lineRect, linePaint);
+    final double startX = borderRadius.clamp(12.0, 22.0);
+    final double endX = (size.width * 0.28).clamp(startX + 16.0, 72.0);
+    if (endX <= size.width - borderRadius) {
+      canvas.drawLine(
+        Offset(startX, 1.0),
+        Offset(endX, 1.0),
+        barPaint,
+      );
+    }
   }
 
   @override

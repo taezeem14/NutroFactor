@@ -13,6 +13,7 @@ import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 
 /// 60fps dual-sine-wave animated liquid hydration vessel rendered inside a
 /// minimalist monochrome capsule via [CustomPainter].
@@ -336,6 +337,8 @@ class HydrationCard extends ConsumerWidget {
                     Text(
                       'Smart Hydration',
                       style: AppTypography.title(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -349,21 +352,29 @@ class HydrationCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: pctFilled >= 100 ? mono.emphasis : mono.elevated,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: pctFilled >= 100 ? mono.emphasis : mono.border,
-                    width: mono.borderWidth,
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: pctFilled >= 100 ? mono.emphasis : mono.elevated,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: pctFilled >= 100 ? mono.emphasis : mono.border,
+                        width: mono.borderWidth,
+                      ),
+                    ),
+                    child: Text(
+                      autoGoal ? 'AUTO' : 'MANUAL',
+                      style: AppTypography.microLabel(
+                        pctFilled >= 100 ? mono.onEmphasis : mono.primary,
+                      ).copyWith(fontSize: 9.5, letterSpacing: 0.7),
+                    ),
                   ),
-                ),
-                child: Text(
-                  autoGoal ? 'AUTO' : 'MANUAL',
-                  style: AppTypography.microLabel(
-                    pctFilled >= 100 ? mono.onEmphasis : mono.primary,
-                  ).copyWith(fontSize: 9.5, letterSpacing: 0.7),
                 ),
               ),
             ],
@@ -382,18 +393,24 @@ class HydrationCard extends ConsumerWidget {
                       'EFFECTIVE HYDRATION',
                       style: AppTypography.microLabel(mono.secondary)
                           .copyWith(fontSize: 9.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    RollingNumber(
-                      value: displayAmount,
-                      decimals: 0,
-                      suffix: displayUnit,
-                      style: AppTypography.monoNumber(
-                        mono.studioColors
-                            ? mono.accentHydration
-                            : mono.emphasis,
-                        size: 28,
-                        weight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RollingNumber(
+                        value: displayAmount,
+                        decimals: 0,
+                        suffix: displayUnit,
+                        style: AppTypography.monoNumber(
+                          mono.studioColors
+                              ? mono.accentHydration
+                              : mono.emphasis,
+                          size: 28,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -402,6 +419,8 @@ class HydrationCard extends ConsumerWidget {
                       style: AppTypography.caption(mono.secondary).copyWith(
                         fontFeatures: AppTypography.tabularFigures,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 12),
                     if (lastLog != null)
@@ -576,27 +595,33 @@ class _HydrationQuickChip extends StatelessWidget {
                   color: highlighted ? mono.onEmphasis : mono.primary,
                 ),
                 const SizedBox(width: 7),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      volumeLabel,
-                      style: AppTypography.monoNumber(
-                        highlighted ? mono.onEmphasis : mono.primary,
-                        size: 12,
-                        weight: FontWeight.w600,
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        volumeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.monoNumber(
+                          highlighted ? mono.onEmphasis : mono.primary,
+                          size: 12,
+                          weight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      typeLabel,
-                      style: AppTypography.caption(
-                        highlighted
-                            ? mono.onEmphasis.withValues(alpha: 0.78)
-                            : mono.secondary,
-                      ).copyWith(fontSize: 9.5),
-                    ),
-                  ],
+                      Text(
+                        typeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption(
+                          highlighted
+                              ? mono.onEmphasis.withValues(alpha: 0.78)
+                              : mono.secondary,
+                        ).copyWith(fontSize: 9.5),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -701,19 +726,14 @@ class _CustomHydrationSheetContentState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                'VOLUME',
-                style: AppTypography.microLabel(mono.secondary),
-              ),
-              const Spacer(),
-              Text(
-                UnitFormatter.formatVolume(rawMl, unitSystem),
-                style: AppTypography.displayMetric(mono.emphasis)
-                    .copyWith(fontSize: 24),
-              ),
-            ],
+          StudioSectionHeader(
+            title: 'Volume',
+            icon: FontAwesomeIcons.droplet,
+            trailing: Text(
+              UnitFormatter.formatVolume(rawMl, unitSystem),
+              style: AppTypography.displayMetric(mono.emphasis)
+                  .copyWith(fontSize: 22),
+            ),
           ),
           const SizedBox(height: 8),
           Slider(
@@ -727,18 +747,26 @@ class _CustomHydrationSheetContentState
             },
           ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
               Text(
                 UnitFormatter.formatVolume(50, unitSystem),
                 style: AppTypography.caption(mono.muted),
               ),
-              Text(
-                'Effective: ${UnitFormatter.formatVolume(effectiveMl, unitSystem)}',
-                style: AppTypography.caption(mono.primary).copyWith(
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Effective: ${UnitFormatter.formatVolume(effectiveMl, unitSystem)}',
+                      style: AppTypography.caption(mono.primary).copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 UnitFormatter.formatVolume(1500, unitSystem),
                 style: AppTypography.caption(mono.muted),
@@ -746,9 +774,9 @@ class _CustomHydrationSheetContentState
             ],
           ),
           const SizedBox(height: 18),
-          Text(
-            'BEVERAGE TYPE',
-            style: AppTypography.microLabel(mono.secondary),
+          const StudioSectionHeader(
+            title: 'Beverage Type',
+            icon: FontAwesomeIcons.glassWater,
           ),
           const SizedBox(height: 10),
           GridView.count(

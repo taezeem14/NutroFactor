@@ -865,5 +865,6 @@ class StepTrackerForegroundService : Service(), SensorEventListener {
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS may be revoked on Android 13+; service continues running.
         }
+        NutroHomeWidgetProvider.requestRefresh(applicationContext)
     }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/database/database_providers.dart';
+import 'package:nutrofactor/core/services/home_widget_service.dart';
 import 'package:nutrofactor/core/services/notification_service.dart';
 import 'package:nutrofactor/core/services/pedometer_service.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
@@ -13,6 +14,11 @@ export 'package:nutrofactor/core/database/database_providers.dart';
 /// Singleton notification scheduler provider.
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService();
+});
+
+/// Android home-screen widget & quick tile synchronization service provider.
+final homeWidgetServiceProvider = Provider<HomeWidgetSyncService>((ref) {
+  return const HomeWidgetSyncService();
 });
 
 /// Hardware pedometer stream service provider.
@@ -475,12 +481,14 @@ class NutroActions {
           beverageType: beverageType,
         );
     await syncHydrationReminders();
+    await syncHomeWidget();
     return id;
   }
 
   Future<void> deleteWaterLog(int id) async {
     await _ref.read(wellnessDaoProvider).deleteWaterLog(id);
     await syncHydrationReminders();
+    await syncHomeWidget();
   }
 
   Future<void> logWeight({
@@ -497,6 +505,7 @@ class NutroActions {
           note: note,
         );
     await refreshExpenditure();
+    await syncHomeWidget();
   }
 
   Future<void> addManualSteps(int deltaSteps, {String? dateKey}) async {
@@ -512,6 +521,7 @@ class NutroActions {
           customStrideCm: profile?.strideLengthCm,
         );
     await syncHydrationReminders();
+    await syncHomeWidget();
   }
 
   Future<TdeeUpdateResult?> refreshExpenditure({
@@ -520,11 +530,13 @@ class NutroActions {
   }) async {
     final profile = await _ref.read(profileDaoProvider).getProfile();
     if (profile == null) return null;
-    return _ref.read(expenditureDaoProvider).recalculateAndStoreTdee(
+    final result = await _ref.read(expenditureDaoProvider).recalculateAndStoreTdee(
           profile: profile,
           asOfDate: asOfDate ?? DateTime.now(),
           isCheckIn: isCheckIn,
         );
+    await syncHomeWidget();
+    return result;
   }
 
   Future<void> _persistSensorStepUpdate(StepUpdate update) async {
@@ -539,6 +551,7 @@ class NutroActions {
           heightCm: profile?.heightCm ?? 175.0,
           customStrideCm: profile?.strideLengthCm,
         );
+    await syncHomeWidget();
   }
 
   Future<bool> startPedometerBridge() async {
@@ -632,6 +645,33 @@ class NutroActions {
 
   Future<void> setChartAveragingMode(String mode) async {
     await _ref.read(profileDaoProvider).updateChartAveragingMode(mode);
+  }
+
+  Future<void> setDayLogStatus(String dateKey, String status) async {
+    await _ref.read(wellnessDaoProvider).setDayLogStatus(dateKey, status);
+    await refreshExpenditure(asOfDate: AppDatabase.parseDateKey(dateKey));
+  }
+
+  Future<void> setDailyFoodNote(String dateKey, String note) async {
+    await _ref.read(wellnessDaoProvider).setDailyFoodNote(dateKey, note);
+  }
+
+  Future<void> setGoalWeightKg(double? kg) async {
+    await _ref.read(profileDaoProvider).setGoalWeightKg(kg);
+    await syncHomeWidget();
+  }
+
+  Future<void> syncHomeWidget() async {
+    await HomeWidgetSyncService.syncFromDatabase(_ref.read(appDatabaseProvider));
+  }
+
+  Future<void> drainQuickTileWater() async {
+    final db = _ref.read(appDatabaseProvider);
+    final int added = await HomeWidgetSyncService.drainPendingNativeWaterLogs(db);
+    if (added > 0) {
+      await syncHydrationReminders();
+    }
+    await HomeWidgetSyncService.syncFromDatabase(db);
   }
 }
 

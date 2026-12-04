@@ -8,12 +8,14 @@ import 'package:intl/intl.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/haptic_service.dart';
+import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/nutrition/ai_meal_parser_sheet.dart';
 import 'package:nutrofactor/features/nutrition/barcode_scanner_screen.dart';
@@ -21,6 +23,7 @@ import 'package:nutrofactor/features/nutrition/food_search_sheet.dart';
 import 'package:nutrofactor/features/nutrition/micronutrients_screen.dart';
 import 'package:nutrofactor/features/nutrition/quick_add_sheet.dart';
 import 'package:nutrofactor/features/nutrition/recipe_builder_screen.dart';
+import 'package:nutrofactor/features/nutrition/recipe_share_sheet.dart';
 
 /// Main Food Log tab featuring a 24-hour expandable meal timeline, quick logging
 /// actions, date navigation, empty-day copy-yesterday, and multi-select batch ops.
@@ -99,6 +102,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     }
 
     await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -109,11 +113,389 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     );
   }
 
+  Future<void> _copyFromAnyDate(DateTime selectedDate, String dateKey) async {
+    HapticService.light();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: selectedDate.subtract(const Duration(days: 1)),
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      helpText: 'Copy meals from date',
+    );
+    if (picked == null || !mounted) return;
+
+    final String fromKey = AppDatabase.formatDateKey(picked);
+    if (fromKey == dateKey) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a different date to copy from.')),
+      );
+      return;
+    }
+
+    HapticService.medium();
+    final List<int> copiedIds =
+        await ref.read(nutritionDaoProvider).copyDateToDate(fromKey, dateKey);
+
+    if (!mounted) return;
+    if (copiedIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No logged meals found on ${DateFormat('MMM d, yyyy').format(picked)}.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Copied ${copiedIds.length} ${copiedIds.length == 1 ? 'item' : 'items'} from ${DateFormat('MMM d').format(picked)}.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCopyDateOptionsSheet(
+    DateTime selectedDate,
+    String dateKey,
+  ) async {
+    HapticService.light();
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: 'Copy Meals to ${_relativeDateLabel(selectedDate)}',
+      subtitle: 'Duplicate a full day of logged entries into this timeline',
+      maxHeightFactor: 0.45,
+      builder: (BuildContext sheetCtx) {
+        final MonoPalette mono = sheetCtx.mono;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              MonoCard(
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _copyYesterday(selectedDate, dateKey);
+                },
+                child: Row(
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.copy,
+                      size: 36,
+                      iconSize: 14,
+                      accentColor: mono.accentCarbs,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Copy Yesterday -> Current Day',
+                            style: AppTypography.title(mono.primary)
+                                .copyWith(fontSize: 14),
+                          ),
+                          Text(
+                            'Clone all logged meals from the prior day',
+                            style: AppTypography.caption(mono.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FaIcon(
+                      FontAwesomeIcons.chevronRight,
+                      size: 12,
+                      color: mono.muted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              MonoCard(
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _copyFromAnyDate(selectedDate, dateKey);
+                },
+                child: Row(
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.calendarDay,
+                      size: 36,
+                      iconSize: 14,
+                      accentColor: mono.accentProtein,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Copy from Any Date...',
+                            style: AppTypography.title(mono.primary)
+                                .copyWith(fontSize: 14),
+                          ),
+                          Text(
+                            'Pick any past day from the calendar',
+                            style: AppTypography.caption(mono.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FaIcon(
+                      FontAwesomeIcons.chevronRight,
+                      size: 12,
+                      color: mono.muted,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _copyHourToToday(int hour, List<FoodLog> slotLogs) async {
+    if (slotLogs.isEmpty) return;
+    HapticService.medium();
+    final String todayKey = AppDatabase.formatDateKey(DateTime.now());
+    final List<int> copied = await ref
+        .read(nutritionDaoProvider)
+        .copyFoodLogsToDate(
+          slotLogs.map((FoodLog l) => l.id).toList(),
+          todayKey,
+          targetHour: hour,
+        );
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
+    if (!mounted) return;
+    final String hourStr = '${hour.toString().padLeft(2, '0')}:00';
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Copied ${copied.length} ${copied.length == 1 ? 'item' : 'items'} from $hourStr to Today.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openShareOrImportSheet(
+    List<FoodLog> dayLogs,
+    DateTime selectedDate,
+    String dateKey,
+    int defaultHour,
+  ) async {
+    HapticService.light();
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: 'Share & Import Meals',
+      subtitle: 'Offline QR codes, NFREC1 strings & portable JSON',
+      maxHeightFactor: 0.48,
+      builder: (BuildContext sheetCtx) {
+        final MonoPalette mono = sheetCtx.mono;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              MonoCard(
+                onTap: dayLogs.isEmpty
+                    ? () {
+                        Navigator.of(sheetCtx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Log at least one food item to share this day.',
+                            ),
+                          ),
+                        );
+                      }
+                    : () {
+                        Navigator.of(sheetCtx).pop();
+                        final SharedRecipePayload payload =
+                            RecipeShareService.fromFoodLogs(
+                          title: '${_relativeDateLabel(selectedDate)} Meals',
+                          logs: dayLogs,
+                        );
+                        showRecipeShareSheet(context, payload: payload);
+                      },
+                child: Row(
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.shareNodes,
+                      size: 36,
+                      iconSize: 14,
+                      accentColor: mono.accentExpenditure,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Share Day\'s Meal Log',
+                            style: AppTypography.title(mono.primary)
+                                .copyWith(fontSize: 14),
+                          ),
+                          Text(
+                            dayLogs.isEmpty
+                                ? 'No items logged on this day yet'
+                                : 'Generate QR / NFREC1 code for ${dayLogs.length} logged items',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(mono.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FaIcon(
+                      FontAwesomeIcons.chevronRight,
+                      size: 12,
+                      color: mono.muted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              MonoCard(
+                onTap: () async {
+                  Navigator.of(sheetCtx).pop();
+                  await showRecipeImportSheet(
+                    context,
+                    ref,
+                    dateKey: dateKey,
+                    hourSlot: defaultHour,
+                  );
+                  await ref.read(nutroActionsProvider).syncHomeWidget();
+                },
+                child: Row(
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.qrcode,
+                      size: 36,
+                      iconSize: 14,
+                      accentColor: mono.accentCarbs,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Import Recipe or Meal QR',
+                            style: AppTypography.title(mono.primary)
+                                .copyWith(fontSize: 14),
+                          ),
+                          Text(
+                            'Scan QR or paste NFREC1 code / JSON snippet',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(mono.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FaIcon(
+                      FontAwesomeIcons.chevronRight,
+                      size: 12,
+                      color: mono.muted,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openDailyNoteSheet(String dateKey, String currentNote) async {
+    HapticService.light();
+    final TextEditingController ctrl = TextEditingController(text: currentNote);
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: 'Daily Nutrition Note',
+      subtitle: 'Track context, dining out, hunger cues, or travel notes',
+      maxHeightFactor: 0.55,
+      builder: (BuildContext sheetCtx) {
+        final MonoPalette mono = sheetCtx.mono;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Daily Food Note',
+                  hintText: 'e.g., High-carb refeed day, social dinner at 8 PM',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  if (currentNote.trim().isNotEmpty) ...<Widget>[
+                    OutlinedButton(
+                      onPressed: () async {
+                        await ref
+                            .read(nutroActionsProvider)
+                            .setDailyFoodNote(dateKey, '');
+                        HapticService.light();
+                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                      },
+                      child: const Text('Clear'),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        await ref
+                            .read(nutroActionsProvider)
+                            .setDailyFoodNote(dateKey, ctrl.text.trim());
+                        HapticService.medium();
+                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                      },
+                      icon: FaIcon(
+                        FontAwesomeIcons.check,
+                        size: 13,
+                        color: mono.onEmphasis,
+                      ),
+                      label: const Text('Save Note'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    ctrl.dispose();
+  }
+
   Future<void> _deleteSingleWithUndo(FoodLog log) async {
     HapticService.light();
     final NutritionDao dao = ref.read(nutritionDaoProvider);
     await dao.deleteFoodLogs(<int>[log.id]);
     await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -141,6 +523,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
               ),
             );
             await ref.read(nutroActionsProvider).refreshExpenditure();
+            await ref.read(nutroActionsProvider).syncHomeWidget();
           },
         ),
       ),
@@ -153,7 +536,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
       context: context,
       title: log.foodNameSnapshot,
       subtitle: 'Edit logged entry · ${log.hourSlot.toString().padLeft(2, '0')}:00',
-      maxHeightFactor: 0.78,
+      maxHeightFactor: 0.82,
       builder: (BuildContext sheetCtx) => _EditLoggedEntryBody(
         log: log,
         onDeleted: () => _deleteSingleWithUndo(log),
@@ -186,6 +569,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
           ),
         );
     await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
 
     if (!mounted) return;
     setState(() {
@@ -217,6 +601,24 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     });
   }
 
+  Future<void> _batchShareMeal(
+    List<FoodLog> allDayLogs,
+    DateTime selectedDate,
+  ) async {
+    final List<FoodLog> chosenLogs = allDayLogs
+        .where((FoodLog l) => _selectedLogIds.contains(l.id))
+        .toList();
+    if (chosenLogs.isEmpty) return;
+
+    HapticService.light();
+    final SharedRecipePayload payload = RecipeShareService.fromFoodLogs(
+      title: '${_relativeDateLabel(selectedDate)} Meal',
+      logs: chosenLogs,
+    );
+    setState(() => _selectedLogIds.clear());
+    await showRecipeShareSheet(context, payload: payload);
+  }
+
   Future<void> _batchCopyToDate(String targetDateKey, String label) async {
     if (_selectedLogIds.isEmpty) return;
     final List<int> ids = _selectedLogIds.toList();
@@ -224,6 +626,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
         .read(nutritionDaoProvider)
         .copyFoodLogsToDate(ids, targetDateKey);
     await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
     HapticService.medium();
 
     if (!mounted) return;
@@ -295,6 +698,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     await ref
         .read(nutritionDaoProvider)
         .moveFoodLogsToHour(ids, chosenHour);
+    await ref.read(nutroActionsProvider).syncHomeWidget();
     HapticService.medium();
 
     if (!mounted) return;
@@ -363,6 +767,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     final List<int> ids = _selectedLogIds.toList();
     await ref.read(nutritionDaoProvider).deleteFoodLogs(ids);
     await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
     HapticService.medium();
 
     if (!mounted) return;
@@ -383,8 +788,12 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     final String dateKey = ref.watch(selectedDateKeyProvider);
     final AsyncValue<List<FoodLog>> logsAsync =
         ref.watch(selectedDayFoodLogsProvider);
+    final DailyHabit? habit = ref.watch(selectedDayHabitProvider).valueOrNull;
     final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
     final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
+
+    final String dayLogStatus = habit?.dayLogStatus ?? 'normal';
+    final String foodNote = habit?.foodNote ?? '';
 
     if (_lastDateKey != dateKey) {
       _lastDateKey = dateKey;
@@ -420,22 +829,61 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
 
     final DateTime today = DateTime.now();
     final String todayKey = AppDatabase.formatDateKey(today);
-    final String tomorrowKey = AppDatabase.formatDateKey(
-      DateTime(selectedDate.year, selectedDate.month, selectedDate.day + 1),
-    );
 
     return Scaffold(
-      backgroundColor: mono.surface,
+      backgroundColor: mono.canvas,
       body: SafeArea(
         bottom: false,
         child: Stack(
           children: <Widget>[
             CustomScrollView(
               slivers: <Widget>[
-                // Top Date Navigator or Multi-Select Header
+                // Unified Studio Page Header
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: StudioPageHeader(
+                      eyebrow: 'TIMELINE',
+                      title: 'Food Log',
+                      icon: FontAwesomeIcons.utensils,
+                      accentColor: mono.accentCarbs,
+                      actions: <Widget>[
+                        FaBadge(
+                          icon: FontAwesomeIcons.capsules,
+                          size: 36,
+                          iconSize: 14,
+                          accentColor: mono.accentHydration,
+                          onTap: () {
+                            HapticService.light();
+                            Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const MicronutrientsScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        FaBadge(
+                          icon: FontAwesomeIcons.qrcode,
+                          size: 36,
+                          iconSize: 14,
+                          accentColor: mono.accentCarbs,
+                          onTap: () => _openShareOrImportSheet(
+                            dayLogs,
+                            selectedDate,
+                            dateKey,
+                            defaultHour,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Date Navigator or Multi-Select Header
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: _isMultiSelect
                         ? _MultiSelectBanner(
                             count: _selectedLogIds.length,
@@ -463,6 +911,26 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                             onNext: () => _shiftDate(1),
                             onPickDate: _pickDate,
                           ),
+                  ),
+                ),
+
+                // MacroFactor Day Logging Status & Daily Note Strip
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: _DayStatusAndNoteStrip(
+                      dayLogStatus: dayLogStatus,
+                      foodNote: foodNote,
+                      onSelectStatus: (String nextStatus) async {
+                        if (nextStatus == dayLogStatus) return;
+                        HapticService.selection();
+                        await ref
+                            .read(nutroActionsProvider)
+                            .setDayLogStatus(dateKey, nextStatus);
+                        await ref.read(nutroActionsProvider).syncHomeWidget();
+                      },
+                      onEditNote: () => _openDailyNoteSheet(dateKey, foodNote),
+                    ),
                   ),
                 ),
 
@@ -499,9 +967,9 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                           hourSlot: defaultHour,
                         );
                       },
-                      onBarcode: () {
+                      onBarcode: () async {
                         HapticService.light();
-                        Navigator.of(context).push<bool>(
+                        await Navigator.of(context).push<bool>(
                           MaterialPageRoute<bool>(
                             builder: (_) => BarcodeScannerScreen(
                               dateKey: dateKey,
@@ -509,6 +977,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                             ),
                           ),
                         );
+                        await ref.read(nutroActionsProvider).syncHomeWidget();
                       },
                       onAiParse: () {
                         HapticService.light();
@@ -561,11 +1030,12 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                         padding: const EdgeInsets.all(20),
                         child: Column(
                           children: <Widget>[
-                            const FaBadge(
+                            FaBadge(
                               icon: FontAwesomeIcons.utensils,
                               size: 46,
                               iconSize: 18,
                               inverted: true,
+                              accentColor: mono.accentCarbs,
                             ),
                             const SizedBox(height: 12),
                             Text(
@@ -575,7 +1045,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Log from the 600+ offline staple database, scan a barcode, parse a full meal, or duplicate yesterday\'s timeline.',
+                              'Log from the 600+ offline staple database, scan a barcode, parse a full meal, or duplicate another day\'s timeline.',
                               textAlign: TextAlign.center,
                               style: AppTypography.bodyMuted(mono.secondary),
                             ),
@@ -591,7 +1061,26 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                       size: 13,
                                       color: mono.primary,
                                     ),
-                                    label: const Text("Copy Yesterday's Meals"),
+                                    label: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Copy Yesterday'),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () =>
+                                        _copyFromAnyDate(selectedDate, dateKey),
+                                    icon: FaIcon(
+                                      FontAwesomeIcons.calendarDay,
+                                      size: 13,
+                                      color: mono.primary,
+                                    ),
+                                    label: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Copy Any Date'),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -623,7 +1112,7 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                     ),
                   ),
 
-                // Timeline Filter Bar
+                // Timeline Filter & Copy Bar
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
@@ -637,26 +1126,49 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                             style: AppTypography.microLabel(mono.secondary),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _TimelineToggleChip(
-                          label: '00–05',
-                          active: _showEarlyMorning,
-                          onTap: () {
-                            HapticService.selection();
-                            setState(() {
-                              _showEarlyMorning = !_showEarlyMorning;
-                              if (_showEarlyMorning) _showEmptyHours = true;
-                            });
-                          },
-                        ),
                         const SizedBox(width: 6),
-                        _TimelineToggleChip(
-                          label: _showEmptyHours ? 'Hide Empty' : 'Show Empty',
-                          active: _showEmptyHours,
-                          onTap: () {
-                            HapticService.selection();
-                            setState(() => _showEmptyHours = !_showEmptyHours);
-                          },
+                        Flexible(
+                          fit: FlexFit.loose,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.end,
+                            children: <Widget>[
+                              _TimelineToggleChip(
+                                label: 'Copy Date',
+                                active: false,
+                                onTap: () => _openCopyDateOptionsSheet(
+                                  selectedDate,
+                                  dateKey,
+                                ),
+                              ),
+                              _TimelineToggleChip(
+                                label: '00–05',
+                                active: _showEarlyMorning,
+                                onTap: () {
+                                  HapticService.selection();
+                                  setState(() {
+                                    _showEarlyMorning = !_showEarlyMorning;
+                                    if (_showEarlyMorning) {
+                                      _showEmptyHours = true;
+                                    }
+                                  });
+                                },
+                              ),
+                              _TimelineToggleChip(
+                                label: _showEmptyHours
+                                    ? 'Hide Empty'
+                                    : 'Show Empty',
+                                active: _showEmptyHours,
+                                onTap: () {
+                                  HapticService.selection();
+                                  setState(
+                                    () => _showEmptyHours = !_showEmptyHours,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -717,6 +1229,8 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                                 hourSlot: hour,
                               );
                             },
+                            onCopyHourToToday: () =>
+                                _copyHourToToday(hour, slotLogs),
                             onTapLog: (FoodLog log) {
                               if (_isMultiSelect) {
                                 _toggleSelection(log.id);
@@ -759,12 +1273,12 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
                     duration: const Duration(milliseconds: 180),
                     opacity: _isMultiSelect ? 1.0 : 0.0,
                     child: _MultiSelectActionBar(
-                      onCopyToday: () => _batchCopyToDate(todayKey, 'Today'),
-                      onCopyTomorrow: () =>
-                          _batchCopyToDate(tomorrowKey, 'Tomorrow'),
-                      onMoveHour: _batchMoveHour,
+                      onShareMeal: () =>
+                          _batchShareMeal(dayLogs, selectedDate),
                       onSaveRecipe: () =>
                           _batchSaveAsRecipe(dayLogs, dateKey, defaultHour),
+                      onMoveHour: _batchMoveHour,
+                      onCopyToday: () => _batchCopyToDate(todayKey, 'Today'),
                       onDelete: _batchDelete,
                     ),
                   ),
@@ -786,6 +1300,189 @@ class _FoodLogScreenState extends ConsumerState<FoodLogScreen> {
     if (diff == -1) return 'Yesterday';
     if (diff == 1) return 'Tomorrow';
     return DateFormat('EEE, MMM d').format(date);
+  }
+}
+
+class _DayStatusAndNoteStrip extends StatelessWidget {
+  const _DayStatusAndNoteStrip({
+    required this.dayLogStatus,
+    required this.foodNote,
+    required this.onSelectStatus,
+    required this.onEditNote,
+  });
+
+  final String dayLogStatus;
+  final String foodNote;
+  final ValueChanged<String> onSelectStatus;
+  final VoidCallback onEditNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final bool hasNote = foodNote.trim().isNotEmpty;
+    final String normalized = dayLogStatus.toLowerCase().trim();
+    final bool isFasted = normalized == 'fasted';
+    final bool isExcluded = normalized == 'excluded';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            _StatusPill(
+              label: 'Tracked',
+              selected: !isFasted && !isExcluded,
+              accentColor: mono.accentCarbs,
+              onTap: () => onSelectStatus('normal'),
+            ),
+            _StatusPill(
+              label: 'Fasted Day',
+              selected: isFasted,
+              accentColor: mono.accentFat,
+              onTap: () => onSelectStatus('fasted'),
+            ),
+            _StatusPill(
+              label: 'Exclude from TDEE',
+              selected: isExcluded,
+              accentColor: mono.accentExpenditure,
+              onTap: () => onSelectStatus('excluded'),
+            ),
+            StudioActionPill(
+              label: hasNote ? 'Edit Note' : 'Daily Note',
+              icon: FontAwesomeIcons.penToSquare,
+              accentColor: hasNote ? mono.accentProtein : null,
+              onTap: onEditNote,
+            ),
+          ],
+        ),
+        if (isFasted || isExcluded) ...<Widget>[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: mono.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: mono.studioColors
+                    ? (isFasted ? mono.accentFat : mono.accentExpenditure)
+                        .withValues(alpha: 0.45)
+                    : mono.border,
+                width: mono.borderWidth,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                FaIcon(
+                  isFasted
+                      ? FontAwesomeIcons.clock
+                      : FontAwesomeIcons.scaleBalanced,
+                  size: 11,
+                  color: mono.studioColors
+                      ? (isFasted ? mono.accentFat : mono.accentExpenditure)
+                      : mono.emphasis,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    isFasted
+                        ? 'Fasted (0 kcal counted) · Included as a true 0 kcal day in adaptive TDEE'
+                        : 'Excluded from TDEE · Incomplete day ignored by the expenditure solver',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(mono.primary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (hasNote) ...<Widget>[
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: onEditNote,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: mono.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: mono.border,
+                  width: mono.borderWidth,
+                ),
+              ),
+              child: Row(
+                children: <Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.penToSquare,
+                    size: 11,
+                    color: mono.studioColors
+                        ? mono.accentProtein
+                        : mono.secondary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      foodNote.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.secondary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final MonoPalette mono = context.mono;
+    final Color? studioTint = mono.studioColors ? accentColor : null;
+    final Color bg = selected ? (studioTint ?? mono.emphasis) : mono.card;
+    final Color fg = selected ? mono.onEmphasis : mono.secondary;
+    final Color borderColor = selected ? bg : mono.border;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: borderColor, width: mono.borderWidth),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.caption(fg).copyWith(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1574,6 +2271,7 @@ class _HourTimelineBlock extends StatelessWidget {
     required this.selectedLogIds,
     required this.onToggleExpand,
     required this.onAddToHour,
+    required this.onCopyHourToToday,
     required this.onTapLog,
     required this.onLongPressLog,
     required this.onCopyToNow,
@@ -1587,6 +2285,7 @@ class _HourTimelineBlock extends StatelessWidget {
   final Set<int> selectedLogIds;
   final VoidCallback onToggleExpand;
   final VoidCallback onAddToHour;
+  final VoidCallback onCopyHourToToday;
   final ValueChanged<FoodLog> onTapLog;
   final ValueChanged<FoodLog> onLongPressLog;
   final ValueChanged<FoodLog> onCopyToNow;
@@ -1766,6 +2465,34 @@ class _HourTimelineBlock extends StatelessWidget {
                           ),
                   ),
                   if (hasLogs) ...<Widget>[
+                    Tooltip(
+                      message: 'Copy Hour to Today',
+                      child: InkWell(
+                        onTap: onCopyHourToToday,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: mono.elevated,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: mono.border,
+                              width: mono.borderWidth,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: FaIcon(
+                            FontAwesomeIcons.clone,
+                            size: 11,
+                            color: mono.studioColors
+                                ? mono.accentCarbs
+                                : mono.secondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     FaIcon(
                       isExpanded
                           ? FontAwesomeIcons.chevronUp
@@ -1773,7 +2500,7 @@ class _HourTimelineBlock extends StatelessWidget {
                       size: 11,
                       color: mono.secondary,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                   ],
                   InkWell(
                     onTap: onAddToHour,
@@ -2053,17 +2780,17 @@ class _HourTimelineBlock extends StatelessWidget {
 
 class _MultiSelectActionBar extends StatelessWidget {
   const _MultiSelectActionBar({
-    required this.onCopyToday,
-    required this.onCopyTomorrow,
-    required this.onMoveHour,
+    required this.onShareMeal,
     required this.onSaveRecipe,
+    required this.onMoveHour,
+    required this.onCopyToday,
     required this.onDelete,
   });
 
-  final VoidCallback onCopyToday;
-  final VoidCallback onCopyTomorrow;
-  final VoidCallback onMoveHour;
+  final VoidCallback onShareMeal;
   final VoidCallback onSaveRecipe;
+  final VoidCallback onMoveHour;
+  final VoidCallback onCopyToday;
   final VoidCallback onDelete;
 
   @override
@@ -2081,30 +2808,30 @@ class _MultiSelectActionBar extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: _BatchActionItem(
-                icon: FontAwesomeIcons.calendarDay,
-                label: 'Today',
-                onTap: onCopyToday,
-              ),
-            ),
-            Expanded(
-              child: _BatchActionItem(
-                icon: FontAwesomeIcons.arrowRight,
-                label: 'Tomorrow',
-                onTap: onCopyTomorrow,
-              ),
-            ),
-            Expanded(
-              child: _BatchActionItem(
-                icon: FontAwesomeIcons.clock,
-                label: 'Move Hr',
-                onTap: onMoveHour,
+                icon: FontAwesomeIcons.qrcode,
+                label: 'Share Meal',
+                onTap: onShareMeal,
               ),
             ),
             Expanded(
               child: _BatchActionItem(
                 icon: FontAwesomeIcons.kitchenSet,
-                label: 'Recipe',
+                label: 'Save Recipe',
                 onTap: onSaveRecipe,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.clock,
+                label: 'Move Hour',
+                onTap: onMoveHour,
+              ),
+            ),
+            Expanded(
+              child: _BatchActionItem(
+                icon: FontAwesomeIcons.calendarDay,
+                label: 'Copy Today',
+                onTap: onCopyToday,
               ),
             ),
             Expanded(
@@ -2152,13 +2879,16 @@ class _BatchActionItem extends StatelessWidget {
               color: emphasized ? mono.emphasis : mono.primary,
             ),
             const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption(
-                emphasized ? mono.emphasis : mono.secondary,
-              ).copyWith(fontSize: 9.5, fontWeight: FontWeight.w600),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(
+                  emphasized ? mono.emphasis : mono.secondary,
+                ).copyWith(fontSize: 9.5, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -2189,6 +2919,7 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
   late String _mealLabel;
   late final TextEditingController _gramsCtrl;
   bool _saving = false;
+  FoodItem? _linkedRecipe;
 
   static const List<String> _mealLabels = <String>[
     'Breakfast',
@@ -2206,6 +2937,66 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
     _hourSlot = widget.log.hourSlot.clamp(0, 23);
     _mealLabel = widget.log.mealLabel;
     _gramsCtrl = TextEditingController(text: _grams.round().toString());
+    _loadLinkedRecipe();
+  }
+
+  Future<void> _loadLinkedRecipe() async {
+    final int? foodId = widget.log.foodItemId;
+    if (foodId == null) return;
+    final FoodItem? item =
+        await ref.read(nutritionDaoProvider).getFoodItemById(foodId);
+    if (!mounted) return;
+    if (item != null &&
+        item.isRecipe &&
+        item.recipeIngredientsJson != null &&
+        item.recipeIngredientsJson!.isNotEmpty) {
+      setState(() => _linkedRecipe = item);
+    }
+  }
+
+  Future<void> _explodeRecipe() async {
+    final FoodItem? recipe = _linkedRecipe;
+    if (recipe == null || _saving) return;
+
+    setState(() => _saving = true);
+    try {
+      final NutritionDao dao = ref.read(nutritionDaoProvider);
+      final SharedRecipePayload payload =
+          await RecipeShareService.fromRecipeFoodItem(recipe, dao);
+      final double recipeEffectiveYield = payload.effectiveYieldWeightG > 0
+          ? payload.effectiveYieldWeightG
+          : 100.0;
+      final double loggedQty =
+          widget.log.quantityG > 0 ? widget.log.quantityG : recipeEffectiveYield;
+      final double scale = loggedQty / recipeEffectiveYield;
+
+      final int count = await RecipeShareService.logIngredientsDirectly(
+        payload,
+        dao,
+        dateKey: widget.log.dateKey,
+        hourSlot: _hourSlot,
+        mealLabel: _mealLabel,
+        scale: scale,
+      );
+      await dao.deleteFoodLogs(<int>[widget.log.id]);
+      await ref.read(nutroActionsProvider).refreshExpenditure();
+      await ref.read(nutroActionsProvider).syncHomeWidget();
+      HapticService.medium();
+
+      if (!mounted) return;
+      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Exploded "${widget.log.foodNameSnapshot}" into $count ${count == 1 ? 'ingredient' : 'ingredients'}.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -2256,6 +3047,7 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
             ),
           );
       await ref.read(nutroActionsProvider).refreshExpenditure();
+      await ref.read(nutroActionsProvider).syncHomeWidget();
       HapticService.medium();
       if (mounted) Navigator.of(context).pop();
     } finally {
@@ -2477,6 +3269,18 @@ class _EditLoggedEntryBodyState extends ConsumerState<_EditLoggedEntryBody> {
               );
             }).toList(),
           ),
+          if (_linkedRecipe != null) ...<Widget>[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _explodeRecipe,
+              icon: FaIcon(
+                FontAwesomeIcons.layerGroup,
+                size: 13,
+                color: mono.studioColors ? mono.accentCarbs : mono.primary,
+              ),
+              label: const Text('Explode to Ingredients'),
+            ),
+          ],
           const SizedBox(height: 18),
           Row(
             children: <Widget>[

@@ -64,6 +64,9 @@ class UnitFormatter {
     return '$ml ml';
   }
 
+  static String volumeUnit(String? unitSystem) =>
+      isImperial(unitSystem) ? 'oz' : 'ml';
+
   static String formatMinutesOfDay(int minutes) {
     final clamped = minutes.clamp(0, 1439);
     final h = clamped ~/ 60;

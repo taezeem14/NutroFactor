@@ -173,4 +173,12 @@ class ProfileDao extends DatabaseAccessor<AppDatabase> with _$ProfileDaoMixin {
       ),
     );
   }
+
+  /// Sets or clears the user's target goal weight in kilograms.
+  Future<void> setGoalWeightKg(double? goalWeightKg) async {
+    final Value<double?> value = (goalWeightKg != null && goalWeightKg > 0)
+        ? Value<double?>(goalWeightKg.clamp(30.0, 250.0).toDouble())
+        : const Value<double?>(null);
+    await upsertProfile(UserProfilesCompanion(goalWeightKg: value));
+  }
 }

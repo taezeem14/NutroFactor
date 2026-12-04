@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/notification_service.dart';
 import 'package:nutrofactor/core/services/pedometer_service.dart';
+import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/expenditure/tdee_engine.dart';
 import 'package:nutrofactor/features/wellness/fasting_stage.dart';
@@ -762,6 +763,122 @@ void main() {
       expect(
         parsePinnedNutrientsJson('["proteinG","fiberG","proteinG",""]'),
         <String>['proteinG', 'fiberG'],
+      );
+    });
+  });
+
+  group('TdeeEngine Day Status & Goal Trajectory Forecaster', () {
+    test('solveAdaptiveTdee counts fastedDates as valid 0-kcal days and skips excludedDates',
+        () {
+      final DateTime start = DateTime(2026, 7, 1);
+      final DateTime asOf = DateTime(2026, 7, 14);
+      final List<WeightPoint> weights = List<WeightPoint>.generate(
+        14,
+        (int i) => WeightPoint(
+          date: start.add(Duration(days: i)),
+          rawWeightKg: 80.0,
+          trendWeightKg: 80.0,
+        ),
+      );
+      final List<DailyIntakePoint> intakes = List<DailyIntakePoint>.generate(
+        14,
+        (int i) => DailyIntakePoint(
+          date: start.add(Duration(days: i)),
+          calories: i == 5 ? 0.0 : (i == 6 ? 200.0 : 2200.0),
+        ),
+      );
+
+      final TdeeUpdateResult res = TdeeEngine.solveAdaptiveTdee(
+        previousTdeeKcal: 2200.0,
+        bmrKcal: 1700.0,
+        targetCaloriesKcal: 2200.0,
+        recentIntakes: intakes,
+        trendWeights: weights,
+        asOfDate: asOf,
+        fastedDates: <DateTime>{start.add(const Duration(days: 5))},
+        excludedDates: <DateTime>{start.add(const Duration(days: 6))},
+      );
+
+      // Day 6 is excluded; Days 0..4, 7..13 (12) + fasted Day 5 (1) = 13 valid days.
+      expect(res.validNutritionDays, 13);
+      expect(res.rolling14dIntakeKcal, closeTo((12 * 2200.0) / 13.0, 1e-6));
+    });
+
+    test('estimateGoalTrajectory projects fat-loss ETA and flags misalignment', () {
+      final GoalTrajectoryProjection cut = TdeeEngine.estimateGoalTrajectory(
+        currentTrendKg: 80.0,
+        goalWeightKg: 74.0,
+        weeklyRatePct: 0.75,
+        goalType: 'lose',
+        asOfDate: DateTime(2026, 12, 1),
+      );
+      expect(cut.isAchieved, isFalse);
+      expect(cut.isAlignedWithGoal, isTrue);
+      expect(cut.weeklyRateKg, closeTo(-0.60, 1e-6));
+      expect(cut.estimatedDays, 70);
+      expect(cut.estimatedArrivalDate, DateTime(2027, 2, 9));
+
+      final GoalTrajectoryProjection misaligned =
+          TdeeEngine.estimateGoalTrajectory(
+        currentTrendKg: 72.0,
+        goalWeightKg: 78.0,
+        weeklyRatePct: 0.5,
+        goalType: 'lose',
+      );
+      expect(misaligned.isAlignedWithGoal, isFalse);
+      expect(misaligned.estimatedDays, 0);
+    });
+  });
+
+  group('RecipeShareService compact codes & JSON', () {
+    test('round-trips NFREC1 compact share code and pretty JSON with full macros',
+        () {
+      const SharedRecipePayload payload = SharedRecipePayload(
+        name: 'High-Protein Paneer Bowl',
+        servings: 2,
+        yieldWeightG: 480.0,
+        ingredients: <SharedIngredientSpec>[
+          SharedIngredientSpec(
+            name: 'Paneer, Low Fat',
+            grams: 200.0,
+            kcalPer100g: 210.0,
+            proteinPer100g: 20.0,
+            carbsPer100g: 3.5,
+            fatPer100g: 12.0,
+            calciumMgPer100g: 380.0,
+          ),
+          SharedIngredientSpec(
+            name: 'Basmati Rice, Cooked',
+            grams: 280.0,
+            kcalPer100g: 130.0,
+            proteinPer100g: 2.7,
+            carbsPer100g: 28.0,
+            fatPer100g: 0.3,
+            fiberPer100g: 0.6,
+          ),
+        ],
+      );
+
+      final String compact = payload.toCompactShareCode();
+      expect(compact.startsWith(RecipeShareService.codePrefix), isTrue);
+      expect(RecipeShareService.looksLikeSharePayload(compact), isTrue);
+
+      final SharedRecipePayload fromCode = RecipeShareService.decode(compact);
+      expect(fromCode.name, payload.name);
+      expect(fromCode.servings, 2);
+      expect(fromCode.yieldWeightG, closeTo(480.0, 0.1));
+      expect(fromCode.ingredients.length, 2);
+      expect(fromCode.ingredients.first.calciumMgPer100g, closeTo(380.0, 0.1));
+
+      final String json = payload.toPrettyJson();
+      expect(RecipeShareService.looksLikeSharePayload(json), isTrue);
+      final SharedRecipePayload fromJson = RecipeShareService.decode(json);
+      expect(fromJson.name, payload.name);
+      expect(fromJson.perServingCalories, closeTo(payload.perServingCalories, 0.2));
+
+      expect(
+        () => RecipeShareService.decode('NFREC1:not-valid-base64!!!'),
+        throwsA(isA<RecipeShareParseException>()),
       );
     });
   });

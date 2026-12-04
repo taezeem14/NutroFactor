@@ -333,6 +333,18 @@ class ExpenditureDao extends DatabaseAccessor<AppDatabase>
     final Map<String, double> dailyCalories = await attachedDatabase
         .nutritionDao
         .getDailyCalorieTotals(lookbackStartKey, dateKey);
+    final List<DailyHabit> habitFlags = await attachedDatabase.wellnessDao
+        .getDailyHabitsRange(lookbackStartKey, dateKey);
+
+    final Set<DateTime> fastedDates = <DateTime>{};
+    final Set<DateTime> excludedDates = <DateTime>{};
+    for (final DailyHabit h in habitFlags) {
+      if (h.dayLogStatus == 'fasted') {
+        fastedDates.add(AppDatabase.parseDateKey(h.dateKey));
+      } else if (h.dayLogStatus == 'excluded') {
+        excludedDates.add(AppDatabase.parseDateKey(h.dateKey));
+      }
+    }
 
     final List<DailyIntakePoint> recentIntakes = dailyCalories.entries
         .map(
@@ -360,6 +372,8 @@ class ExpenditureDao extends DatabaseAccessor<AppDatabase>
       recentIntakes: recentIntakes,
       trendWeights: trendWeights,
       asOfDate: normalizedDate,
+      fastedDates: fastedDates,
+      excludedDates: excludedDates,
     );
 
     final ExpenditureLog? existingToday = await (select(expenditureLogs)

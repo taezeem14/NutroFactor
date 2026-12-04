@@ -9,6 +9,7 @@ import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 
 /// Concentric radial dial hero card displaying daily calorie & macronutrient
@@ -97,32 +98,40 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                     Flexible(
                       child: Text(
                         'ENERGY & MACROS',
-                        style: AppTypography.microLabel(mono.secondary),
+                        style: AppTypography.microLabel(mono.secondary).copyWith(
+                          letterSpacing: 1.2,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (hasShift) ...<Widget>[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: mono.elevated,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: mono.border,
-                            width: mono.borderWidth,
-                          ),
-                        ),
-                        child: Text(
-                          '${widget.dayMultiplier.toStringAsFixed(2)}x DAY',
-                          style: AppTypography.microLabel(mono.primary)
-                              .copyWith(
-                            fontSize: 9,
-                            letterSpacing: 0.7,
+                      Flexible(
+                        flex: 0,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: mono.elevated,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: mono.border,
+                                width: mono.borderWidth,
+                              ),
+                            ),
+                            child: Text(
+                              '${widget.dayMultiplier.toStringAsFixed(2)}x DAY',
+                              style: AppTypography.microLabel(mono.primary)
+                                  .copyWith(
+                                fontSize: 9,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -131,39 +140,12 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
-                onTap: _toggleMode,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: mono.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: mono.border,
-                      width: mono.borderWidth,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      FaIcon(
-                        FontAwesomeIcons.arrowsRotate,
-                        size: 10,
-                        color: mono.secondary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _showRemaining ? 'Remaining' : 'Consumed',
-                        style: AppTypography.caption(mono.primary).copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+              Flexible(
+                flex: 0,
+                child: StudioActionPill(
+                  label: _showRemaining ? 'Remaining' : 'Consumed',
+                  icon: FontAwesomeIcons.arrowsRotate,
+                  onTap: _toggleMode,
                 ),
               ),
             ],
@@ -328,34 +310,46 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
             ),
             child: Row(
               children: <Widget>[
-                FaIcon(
-                  FontAwesomeIcons.seedling,
-                  size: 11,
-                  color: mono.secondary,
+                Flexible(
+                  flex: 0,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        FaIcon(
+                          FontAwesomeIcons.seedling,
+                          size: 11,
+                          color: mono.secondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Fiber',
+                          style: AppTypography.caption(mono.secondary),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${consumed.fiberG.round()}g',
+                          style:
+                              AppTypography.monoNumber(mono.primary, size: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 7),
-                Text(
-                  'Fiber',
-                  style: AppTypography.caption(mono.secondary),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${consumed.fiberG.round()}g',
-                  style: AppTypography.monoNumber(mono.primary, size: 12.5),
-                ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Container(
                   width: 1,
                   height: 12,
                   color: mono.border,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 FaIcon(
                   FontAwesomeIcons.utensils,
                   size: 11,
                   color: mono.secondary,
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     '${consumed.itemCount} ${consumed.itemCount == 1 ? 'item' : 'items'}',
@@ -366,34 +360,45 @@ class _MacroRingsHeroState extends State<MacroRingsHero> {
                 ),
                 const SizedBox(width: 8),
                 if (widget.onTapMicros != null)
-                  GestureDetector(
-                    onTap: () {
-                      HapticService.light();
-                      widget.onTapMicros!();
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          'Micros',
-                          style: AppTypography.caption(mono.primary).copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                  Flexible(
+                    flex: 0,
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticService.light();
+                        widget.onTapMicros!();
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              'Micros',
+                              style: AppTypography.caption(mono.primary)
+                                  .copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(width: 4),
+                            FaIcon(
+                              FontAwesomeIcons.chevronRight,
+                              size: 9,
+                              color: mono.secondary,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        FaIcon(
-                          FontAwesomeIcons.chevronRight,
-                          size: 9,
-                          color: mono.secondary,
-                        ),
-                      ],
+                      ),
                     ),
                   )
                 else
-                  Text(
-                    'Tap dial to toggle',
-                    style: AppTypography.caption(mono.muted).copyWith(
-                      fontSize: 10.5,
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      'Tap dial',
+                      style: AppTypography.caption(mono.muted).copyWith(
+                        fontSize: 10.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
@@ -467,15 +472,19 @@ class _MacroColumn extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
               Flexible(
-                child: RollingNumber(
-                  value: displayVal,
-                  decimals: 0,
-                  prefix: showRemaining && isOver ? '+' : '',
-                  suffix: 'g',
-                  style: AppTypography.monoNumber(
-                    mono.emphasis,
-                    size: 16,
-                    weight: FontWeight.w700,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: RollingNumber(
+                    value: displayVal,
+                    decimals: 0,
+                    prefix: showRemaining && isOver ? '+' : '',
+                    suffix: 'g',
+                    style: AppTypography.monoNumber(
+                      mono.emphasis,
+                      size: 16,
+                      weight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

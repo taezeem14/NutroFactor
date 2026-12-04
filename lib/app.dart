@@ -66,6 +66,7 @@ class _NutroFactorAppState extends ConsumerState<NutroFactorApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && widget.enableHardwareBootstrap) {
       ref.read(nutroActionsProvider).syncBackgroundSteps();
+      ref.read(nutroActionsProvider).drainQuickTileWater();
     }
   }
 
@@ -83,8 +84,10 @@ class _NutroFactorAppState extends ConsumerState<NutroFactorApp>
 
     try {
       await ref.read(notificationServiceProvider).initialize();
+      await ref.read(homeWidgetServiceProvider).initialize();
       final profile = await ref.read(profileDaoProvider).getProfile();
       if (profile != null && profile.onboardingCompleted) {
+        await ref.read(nutroActionsProvider).drainQuickTileWater();
         await ref.read(nutroActionsProvider).syncHydrationReminders();
         await ref.read(nutroActionsProvider).startPedometerBridge();
       }

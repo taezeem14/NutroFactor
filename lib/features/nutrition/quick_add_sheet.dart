@@ -10,6 +10,8 @@ import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
+import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 
 /// Displays the Quick Add direct calorie & macro entry bottom sheet.
 Future<void> showQuickAddSheet(
@@ -55,6 +57,7 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
   late int _hourSlot;
   late String _mealLabel;
   bool _manualCalories = false;
+  bool _calorieFirstMode = false;
   bool _isSaving = false;
 
   static const List<String> _mealLabels = <String>[
@@ -103,14 +106,67 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
       (_parse(_fatCtrl) * 9.0);
 
   double get _effectiveKcal =>
-      _manualCalories ? _parse(_caloriesCtrl) : _computedMacroKcal;
+      (_manualCalories || _calorieFirstMode)
+          ? _parse(_caloriesCtrl)
+          : _computedMacroKcal;
 
-  void _onMacroChanged() {
+  void _solveCalorieFirst() {
+    final double totalKcal = _parse(_caloriesCtrl);
+    final double protein = _parse(_proteinCtrl);
+    final double remKcal = (totalKcal - (protein * 4.0)).clamp(0.0, totalKcal);
+    final double carbs = (remKcal * 0.60) / 4.0;
+    final double fat = (remKcal * 0.40) / 9.0;
+    _carbsCtrl.text = carbs > 0 ? carbs.toStringAsFixed(1) : '0';
+    _fatCtrl.text = fat > 0 ? fat.toStringAsFixed(1) : '0';
+    setState(() {});
+  }
+
+  void _onMacroChanged({bool isProtein = false}) {
+    if (_calorieFirstMode) {
+      if (isProtein) {
+        _solveCalorieFirst();
+        return;
+      } else {
+        // User manually adjusted carbs or fat: switch to macro-driven mode.
+        _calorieFirstMode = false;
+      }
+    }
     if (!_manualCalories) {
       final double kcal = _computedMacroKcal;
       _caloriesCtrl.text = kcal > 0 ? kcal.round().toString() : '';
     }
     setState(() {});
+  }
+
+  void _fillRemaining(MacroTargets targets, DailyMacroTotals totals) {
+    final double remP =
+        (targets.proteinG - totals.proteinG).clamp(0.0, 500.0);
+    final double remC =
+        (targets.carbsG - totals.carbsG).clamp(0.0, 1000.0);
+    final double remF = (targets.fatG - totals.fatG).clamp(0.0, 500.0);
+    final double remKcal =
+        (targets.calories - totals.calories).clamp(0.0, 10000.0);
+
+    if (remP <= 0 && remC <= 0 && remF <= 0 && remKcal <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Daily calorie and macro targets are already met.'),
+        ),
+      );
+      return;
+    }
+
+    HapticService.selection();
+    final double macroKcal = remP * 4.0 + remC * 4.0 + remF * 9.0;
+    setState(() {
+      _calorieFirstMode = false;
+      _proteinCtrl.text = remP.toStringAsFixed(1);
+      _carbsCtrl.text = remC.toStringAsFixed(1);
+      _fatCtrl.text = remF.toStringAsFixed(1);
+      final double targetKcal = remKcal > 0 ? remKcal : macroKcal;
+      _caloriesCtrl.text = targetKcal > 0 ? targetKcal.round().toString() : '';
+      _manualCalories = (targetKcal - macroKcal).abs() > 5.0;
+    });
   }
 
   Future<void> _submit() async {
@@ -152,6 +208,7 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
           );
 
       await ref.read(nutroActionsProvider).refreshExpenditure();
+      await ref.read(nutroActionsProvider).syncHomeWidget();
       HapticService.medium();
 
       if (mounted) {
@@ -167,6 +224,8 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
+    final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -176,6 +235,7 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
         children: <Widget>[
           // Live energy header card
           MonoCard(
+            accentColor: mono.accentExpenditure,
             backgroundColor: mono.card,
             child: Row(
               children: <Widget>[
@@ -184,9 +244,13 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        _manualCalories
-                            ? 'MANUAL CALORIES'
-                            : 'AUTO CALORIES (4P + 4C + 9F)',
+                        _calorieFirstMode
+                            ? 'CALORIE-FIRST (60% C / 40% F)'
+                            : _manualCalories
+                                ? 'MANUAL CALORIES'
+                                : 'AUTO CALORIES (4P + 4C + 9F)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.microLabel(mono.secondary),
                       ),
                       const SizedBox(height: 4),
@@ -197,22 +261,32 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                           RollingNumber(
                             value: _effectiveKcal,
                             decimals: 0,
-                            style: AppTypography.displayMetric(mono.emphasis),
+                            style: AppTypography.displayMetric(
+                              mono.studioColors
+                                  ? mono.accentExpenditure
+                                  : mono.emphasis,
+                            ),
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'kcal',
-                            style: AppTypography.subtitle(mono.secondary),
+                          Flexible(
+                            child: Text(
+                              'kcal',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.subtitle(mono.secondary),
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () {
                     HapticService.selection();
                     setState(() {
+                      _calorieFirstMode = false;
                       _manualCalories = !_manualCalories;
                       if (!_manualCalories) {
                         final double kcal = _computedMacroKcal;
@@ -227,17 +301,23 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: _manualCalories ? mono.emphasis : mono.elevated,
+                      color: _manualCalories && !_calorieFirstMode
+                          ? mono.emphasis
+                          : mono.elevated,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: _manualCalories ? mono.emphasis : mono.border,
+                        color: _manualCalories && !_calorieFirstMode
+                            ? mono.emphasis
+                            : mono.border,
                         width: mono.borderWidth,
                       ),
                     ),
                     child: Text(
-                      _manualCalories ? 'Manual' : 'Auto',
+                      _manualCalories && !_calorieFirstMode ? 'Manual' : 'Auto',
                       style: AppTypography.caption(
-                        _manualCalories ? mono.onEmphasis : mono.primary,
+                        _manualCalories && !_calorieFirstMode
+                            ? mono.onEmphasis
+                            : mono.primary,
                       ).copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -245,6 +325,67 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
               ],
             ),
           ),
+
+          const SizedBox(height: 10),
+
+          // MacroFactor Smart Helpers: Fill Remaining & Calorie-First Auto-Solve
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: StudioActionPill(
+                  label: 'Fill Remaining',
+                  icon: FontAwesomeIcons.bullseye,
+                  accentColor: mono.accentCarbs,
+                  onTap: () => _fillRemaining(targets, totals),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: StudioActionPill(
+                  label: 'Calorie-First',
+                  icon: FontAwesomeIcons.wandMagicSparkles,
+                  accentColor: mono.accentExpenditure,
+                  filled: _calorieFirstMode,
+                  onTap: () {
+                    HapticService.selection();
+                    setState(() {
+                      _calorieFirstMode = !_calorieFirstMode;
+                      if (_calorieFirstMode) {
+                        _manualCalories = true;
+                        if (_parse(_caloriesCtrl) <= 0 &&
+                            _computedMacroKcal > 0) {
+                          _caloriesCtrl.text =
+                              _computedMacroKcal.round().toString();
+                        }
+                        _solveCalorieFirst();
+                      }
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+
+          if (_calorieFirstMode) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: mono.card,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: mono.studioColors
+                      ? mono.accentExpenditure.withValues(alpha: 0.4)
+                      : mono.border,
+                  width: mono.borderWidth,
+                ),
+              ),
+              child: Text(
+                'Enter Calories & Protein g — remaining kcal automatically distributes 60% Carbs / 40% Fat.',
+                style: AppTypography.caption(mono.secondary),
+              ),
+            ),
+          ],
 
           const SizedBox(height: 14),
 
@@ -303,19 +444,27 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: AppTypography.monoNumber(mono.emphasis, size: 16),
             onChanged: (String value) {
-              setState(() {
-                _manualCalories = value.trim().isNotEmpty;
-              });
+              if (_calorieFirstMode) {
+                _solveCalorieFirst();
+              } else {
+                setState(() {
+                  _manualCalories = value.trim().isNotEmpty;
+                });
+              }
             },
             decoration: InputDecoration(
               labelText: 'Calories (kcal)',
-              hintText: 'Auto-computed from P / C / F',
+              hintText: _calorieFirstMode
+                  ? 'Enter total calories to solve C & F'
+                  : 'Auto-computed from P / C / F',
               prefixIcon: Padding(
                 padding: const EdgeInsets.all(14),
                 child: FaIcon(
                   FontAwesomeIcons.fireFlameCurved,
                   size: 14,
-                  color: mono.secondary,
+                  color: mono.studioColors
+                      ? mono.accentExpenditure
+                      : mono.secondary,
                 ),
               ),
               suffixText: 'kcal',
@@ -332,8 +481,11 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                   controller: _proteinCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  style: AppTypography.monoNumber(mono.primary, size: 15),
-                  onChanged: (_) => _onMacroChanged(),
+                  style: AppTypography.monoNumber(
+                    mono.studioColors ? mono.accentProtein : mono.primary,
+                    size: 15,
+                  ),
+                  onChanged: (_) => _onMacroChanged(isProtein: true),
                   decoration: const InputDecoration(
                     labelText: 'Protein',
                     hintText: '0',
@@ -347,10 +499,13 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                   controller: _carbsCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  style: AppTypography.monoNumber(mono.primary, size: 15),
+                  style: AppTypography.monoNumber(
+                    mono.studioColors ? mono.accentCarbs : mono.primary,
+                    size: 15,
+                  ),
                   onChanged: (_) => _onMacroChanged(),
-                  decoration: const InputDecoration(
-                    labelText: 'Carbs',
+                  decoration: InputDecoration(
+                    labelText: _calorieFirstMode ? 'Carbs (60%)' : 'Carbs',
                     hintText: '0',
                     suffixText: 'g',
                   ),
@@ -366,10 +521,13 @@ class _QuickAddSheetBodyState extends ConsumerState<_QuickAddSheetBody> {
                   controller: _fatCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  style: AppTypography.monoNumber(mono.primary, size: 15),
+                  style: AppTypography.monoNumber(
+                    mono.studioColors ? mono.accentFat : mono.primary,
+                    size: 15,
+                  ),
                   onChanged: (_) => _onMacroChanged(),
-                  decoration: const InputDecoration(
-                    labelText: 'Fat',
+                  decoration: InputDecoration(
+                    labelText: _calorieFirstMode ? 'Fat (40%)' : 'Fat',
                     hintText: '0',
                     suffixText: 'g',
                   ),

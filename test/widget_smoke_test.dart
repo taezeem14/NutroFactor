@@ -55,6 +55,9 @@ class _FakeProfileDao extends Fake implements ProfileDao {
     double? strideLengthCm,
     bool clearCustomStride = false,
   }) async {}
+
+  @override
+  Future<void> setGoalWeightKg(double? goalWeightKg) async {}
 }
 
 class _FakeNutritionDao extends Fake implements NutritionDao {
@@ -164,6 +167,26 @@ class _FakeWellnessDao extends Fake implements WellnessDao {
   @override
   Stream<DailyHabit?> watchDailyHabitForDate(String dateKey) =>
       Stream<DailyHabit?>.value(_habit);
+
+  @override
+  Stream<List<DailyHabit>> watchDailyHabitsRange(
+    String startDateKey,
+    String endDateKey,
+  ) =>
+      Stream<List<DailyHabit>>.value(<DailyHabit>[_habit]);
+
+  @override
+  Future<List<DailyHabit>> getDailyHabitsRange(
+    String startDateKey,
+    String endDateKey,
+  ) async =>
+      <DailyHabit>[_habit];
+
+  @override
+  Future<void> setDayLogStatus(String dateKey, String status) async {}
+
+  @override
+  Future<void> setDailyFoodNote(String dateKey, String note) async {}
 }
 
 class _FakeMetricsDao extends Fake implements MetricsDao {
@@ -215,6 +238,7 @@ UserProfile _sampleProfile({required bool onboardingCompleted}) {
     alwaysActiveSteps: true,
     stepSensitivity: 'balanced',
     strideLengthCm: null,
+    goalWeightKg: 75.0,
   );
 }
 
@@ -304,6 +328,8 @@ List<Override> _buildOverrides({
     hungerScore: 3,
     energyScore: 4,
     stressScore: 2,
+    dayLogStatus: 'normal',
+    foodNote: '',
   );
   final DateTime prevDate = DateTime.now().subtract(const Duration(days: 7));
   final String prevKey = AppDatabase.formatDateKey(prevDate);
@@ -526,12 +552,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // 2. Analytics tab: timeframes + Chart Averaging (D/W/M)
+    // 2. Analytics tab: timeframes + Chart Averaging (D/W/M) + Weekly Recap
     await tester.tap(find.text('Analytics'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('1W'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
+
+    await tester.tap(find.text('Recap'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Weekly Recap'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Weekly Recap'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
 
     await tester.tap(find.text('D').first);
     await tester.pump();
@@ -543,6 +577,27 @@ void main() {
     Navigator.of(tester.element(find.text('Chart Averaging'))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
+
+    // 2b. Food tab: Day Log Status & Daily Note controls
+    await tester.tap(find.text('Food'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Tracked'), findsOneWidget);
+    expect(find.text('Fasted Day'), findsOneWidget);
+    expect(find.text('Exclude from TDEE'), findsOneWidget);
+    expect(find.text('Daily Note'), findsOneWidget);
+
+    // 2c. Strategy tab: Weekly Scorecard & Goal Weight Arrival Forecaster
+    await tester.tap(find.text('Strategy'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.scrollUntilVisible(
+      find.text('Goal Weight & Arrival'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('7-Day Adherence & Output'), findsOneWidget);
+    expect(find.text('Goal Weight & Arrival'), findsOneWidget);
 
     // 3. Wellness tab -> Settings -> Author attribution & Always-Active step engine
     await tester.tap(find.text('Wellness'));
@@ -564,6 +619,14 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Always-Active Background Sensor'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('HOME-SCREEN WIDGET & QUICK TILE'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('HOME-SCREEN WIDGET & QUICK TILE'), findsOneWidget);
+    expect(find.text('Live Tracker & Quick Tile'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('github.com/taezeem14'),
@@ -607,5 +670,37 @@ void main() {
     expect(find.text('LEGS'), findsOneWidget);
     expect(find.text('Forearm'), findsOneWidget);
     expect(find.text('Calf'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Narrow 360dp phone viewport renders all 5 tabs cleanly with zero overflows',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(720, 1520);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final String todayKey = AppDatabase.formatDateKey(DateTime.now());
+    final UserProfile profile = _sampleProfile(onboardingCompleted: true);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _buildOverrides(profile: profile, todayKey: todayKey),
+        child: const NutroFactorApp(enableHardwareBootstrap: false),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    for (final String tabLabel in <String>[
+      'Home',
+      'Food',
+      'Analytics',
+      'Strategy',
+      'Wellness',
+    ]) {
+      await tester.tap(find.text(tabLabel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+    }
   });
 }

@@ -19,6 +19,7 @@ import '../../core/utils/unit_formatter.dart';
 import '../../core/widgets/fa_badge.dart';
 import '../../core/widgets/mono_bottom_sheet.dart';
 import '../../core/widgets/mono_card.dart';
+import '../../core/widgets/studio_chrome.dart';
 import 'photo_vault_screen.dart';
 
 /// Complete local-first Settings screen covering appearance, accessibility,
@@ -41,6 +42,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _sendingTestNotification = false;
   bool _togglingAlwaysActive = false;
   bool _syncingSteps = false;
+  bool _syncingWidget = false;
 
   @override
   void initState() {
@@ -115,6 +117,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) {
         setState(() => _syncingSteps = false);
+      }
+    }
+  }
+
+  Future<void> _syncWidgetNow() async {
+    if (_syncingWidget) return;
+    setState(() => _syncingWidget = true);
+    HapticService.medium();
+
+    try {
+      await ref.read(nutroActionsProvider).syncHomeWidget();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Home-screen widget & Quick Settings tile synced.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Widget sync failed: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _syncingWidget = false);
       }
     }
   }
@@ -439,6 +468,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final NumberFormat commaFmt = NumberFormat('#,##0', 'en_US');
 
     return Scaffold(
+      backgroundColor: mono.canvas,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Center(
@@ -458,7 +488,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
         children: <Widget>[
           // 1. APPEARANCE & STUDIO UI
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'APPEARANCE & STUDIO UI',
             icon: FontAwesomeIcons.palette,
           ),
@@ -513,7 +543,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 2. UNITS & PROFILE
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'UNITS & PROFILE',
             icon: FontAwesomeIcons.user,
           ),
@@ -600,12 +630,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => _openProfileEditor(profile),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       icon: FaIcon(
                         FontAwesomeIcons.penToSquare,
                         size: 13,
                         color: mono.primary,
                       ),
-                      label: const Text('Edit'),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Edit'),
+                      ),
                     ),
                   ],
                 ),
@@ -616,7 +656,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 3. ALWAYS-ACTIVE STEP SENSOR ENGINE
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'ALWAYS-ACTIVE STEP SENSOR ENGINE',
             icon: FontAwesomeIcons.personWalking,
           ),
@@ -965,8 +1005,91 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           const SizedBox(height: 20),
 
+          // 3b. HOME-SCREEN WIDGET & QUICK TILE
+          const StudioSectionHeader(
+            title: 'HOME-SCREEN WIDGET & QUICK TILE',
+            icon: FontAwesomeIcons.mobileScreen,
+          ),
+          const SizedBox(height: 8),
+          MonoCard(
+            accentColor: mono.accentHydration,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    FaBadge(
+                      icon: FontAwesomeIcons.bolt,
+                      size: 38,
+                      iconSize: 15,
+                      accentColor: mono.accentHydration,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Live Tracker & Quick Tile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.title(mono.primary),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Android Home Widget · Quick Settings +250ml',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(mono.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mono.elevated,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    "Add NutroFactor Live Tracker to Android Home Screen or add 'Nutro +250ml' in Android Quick Settings for 1-tap hydration & live macro/step glance.",
+                    style: AppTypography.bodyMuted(mono.secondary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: _syncingWidget ? null : _syncWidgetNow,
+                  icon: FaIcon(
+                    FontAwesomeIcons.rotate,
+                    size: 13,
+                    color: mono.onEmphasis,
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _syncingWidget ? 'Syncing Widget...' : 'Sync Widget Now',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
           // 4. HYDRATION & REMINDERS
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'HYDRATION & REMINDERS',
             icon: FontAwesomeIcons.droplet,
           ),
@@ -1215,7 +1338,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 5. PRIVACY & VAULT SECURITY
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'PRIVACY & VAULT SECURITY',
             icon: FontAwesomeIcons.shieldHalved,
           ),
@@ -1285,7 +1408,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 6. DATA OWNERSHIP (100% LOCAL)
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'DATA OWNERSHIP (100% LOCAL)',
             icon: FontAwesomeIcons.database,
           ),
@@ -1336,7 +1459,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 7. AUTHOR & OPEN SOURCE
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'AUTHOR & OPEN SOURCE',
             icon: FontAwesomeIcons.code,
           ),
@@ -1499,7 +1622,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 20),
 
           // 8. APP INFO
-          const _SectionHeading(
+          const StudioSectionHeader(
             title: 'APP INFO',
             icon: FontAwesomeIcons.circleCheck,
           ),
@@ -1573,35 +1696,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    required this.icon,
-  });
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final MonoPalette mono = context.mono;
-    return Row(
-      children: <Widget>[
-        FaIcon(icon, size: 11, color: mono.muted),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.microLabel(mono.muted),
-          ),
-        ),
-      ],
     );
   }
 }

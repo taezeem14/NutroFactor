@@ -7,14 +7,18 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:nutrofactor/core/database/app_database.dart';
 import 'package:nutrofactor/core/providers/app_providers.dart';
 import 'package:nutrofactor/core/services/haptic_service.dart';
+import 'package:nutrofactor/core/services/recipe_share_service.dart';
 import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
+import 'package:nutrofactor/features/expenditure/macro_allocator.dart';
 import 'package:nutrofactor/features/nutrition/data/openfoodfacts_api.dart';
 import 'package:nutrofactor/features/nutrition/recipe_builder_screen.dart';
+import 'package:nutrofactor/features/nutrition/recipe_share_sheet.dart';
 
 /// Displays the interactive monochromatic Food Search bottom sheet with
 /// Local DB, Favorites, Recipes, and Online OpenFoodFacts tabs.
@@ -124,6 +128,7 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
 
   _SearchTab _activeTab = _SearchTab.local;
   List<FoodItem> _localItems = <FoodItem>[];
+  List<FoodItem> _frequentItems = <FoodItem>[];
   List<FoodItemsCompanion> _onlineItems = <FoodItemsCompanion>[];
   bool _loading = true;
   bool _onlineLoading = false;
@@ -177,9 +182,13 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
     if (mounted) setState(() => _loading = true);
 
     List<FoodItem> items;
+    List<FoodItem> frequent = _frequentItems;
     switch (_activeTab) {
       case _SearchTab.local:
         items = await dao.searchFoodItems(query, limit: 60);
+        if (query.isEmpty) {
+          frequent = await dao.getFrequentFoods(limit: 10);
+        }
         break;
       case _SearchTab.favorites:
         final List<FoodItem> favs = await dao.getFavoriteFoods();
@@ -197,8 +206,70 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
     if (!mounted) return;
     setState(() {
       _localItems = items;
+      _frequentItems = frequent;
       _loading = false;
     });
+  }
+
+  Future<void> _quickLogFrequent(FoodItem item) async {
+    HapticService.medium();
+    final double grams =
+        item.defaultServingG > 0 ? item.defaultServingG : 100.0;
+    final int hour = widget.hourSlot.clamp(0, 23);
+    final String mealLabel = switch (hour) {
+      >= 5 && <= 10 => 'Breakfast',
+      >= 11 && <= 14 => 'Lunch',
+      >= 15 && <= 17 => 'Snack',
+      >= 18 && <= 21 => 'Dinner',
+      _ => 'Late Meal',
+    };
+    await ref.read(nutritionDaoProvider).logFoodItem(
+          item: item,
+          dateKey: widget.dateKey,
+          hourSlot: hour,
+          mealLabel: mealLabel,
+          quantityG: grams,
+        );
+    await ref.read(nutroActionsProvider).refreshExpenditure();
+    await ref.read(nutroActionsProvider).syncHomeWidget();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Logged "${item.name}" (${grams.round()}g).'),
+      ),
+    );
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _shareRecipeItem(FoodItem item) async {
+    HapticService.light();
+    final SharedRecipePayload payload = await RecipeShareService.fromRecipeFoodItem(
+      item,
+      ref.read(nutritionDaoProvider),
+    );
+    if (!mounted) return;
+    await showRecipeShareSheet(context, payload: payload);
+  }
+
+  Future<void> _importRecipeFromSheet() async {
+    HapticService.light();
+    final FoodItem? imported = await showRecipeImportSheet(
+      context,
+      ref,
+      dateKey: widget.dateKey,
+      hourSlot: widget.hourSlot,
+    );
+    if (!mounted) return;
+    if (imported != null) {
+      await _loadCurrentTab();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Imported recipe "${imported.name}".')),
+      );
+    } else {
+      await ref.read(nutroActionsProvider).syncHomeWidget();
+    }
   }
 
   Future<void> _searchOnline(String query) async {
@@ -479,25 +550,38 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
               ),
               const SizedBox(height: 16),
               if (_activeTab == _SearchTab.recipes)
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    final NavigatorState nav = Navigator.of(context);
-                    await nav.push<FoodItem?>(
-                      MaterialPageRoute<FoodItem?>(
-                        builder: (_) => RecipeBuilderScreen(
-                          dateKey: widget.dateKey,
-                          hourSlot: widget.hourSlot,
-                        ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: <Widget>[
+                    StudioActionPill(
+                      label: 'Import Code / QR',
+                      icon: FontAwesomeIcons.qrcode,
+                      accentColor: mono.accentCarbs,
+                      onTap: _importRecipeFromSheet,
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final NavigatorState nav = Navigator.of(context);
+                        await nav.push<FoodItem?>(
+                          MaterialPageRoute<FoodItem?>(
+                            builder: (_) => RecipeBuilderScreen(
+                              dateKey: widget.dateKey,
+                              hourSlot: widget.hourSlot,
+                            ),
+                          ),
+                        );
+                        if (mounted) await _loadCurrentTab();
+                      },
+                      icon: FaIcon(
+                        FontAwesomeIcons.plus,
+                        size: 13,
+                        color: mono.onEmphasis,
                       ),
-                    );
-                    if (mounted) await _loadCurrentTab();
-                  },
-                  icon: FaIcon(
-                    FontAwesomeIcons.plus,
-                    size: 13,
-                    color: mono.onEmphasis,
-                  ),
-                  label: const Text('Build New Recipe'),
+                      label: const Text('Build New Recipe'),
+                    ),
+                  ],
                 )
               else if (_activeTab == _SearchTab.local)
                 Wrap(
@@ -544,35 +628,159 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
       );
     }
 
+    final bool showFrequentStrip = _activeTab == _SearchTab.local &&
+        _searchCtrl.text.trim().isEmpty &&
+        _frequentItems.isNotEmpty;
+    final bool hasHeaderRow =
+        _activeTab == _SearchTab.recipes || showFrequentStrip;
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-      itemCount: _localItems.length + (_activeTab == _SearchTab.recipes ? 1 : 0),
+      itemCount: _localItems.length + (hasHeaderRow ? 1 : 0),
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (BuildContext ctx, int index) {
         if (_activeTab == _SearchTab.recipes && index == 0) {
-          return OutlinedButton.icon(
-            onPressed: () async {
-              await Navigator.of(context).push<FoodItem?>(
-                MaterialPageRoute<FoodItem?>(
-                  builder: (_) => RecipeBuilderScreen(
-                    dateKey: widget.dateKey,
-                    hourSlot: widget.hourSlot,
+          return Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context).push<FoodItem?>(
+                      MaterialPageRoute<FoodItem?>(
+                        builder: (_) => RecipeBuilderScreen(
+                          dateKey: widget.dateKey,
+                          hourSlot: widget.hourSlot,
+                        ),
+                      ),
+                    );
+                    if (mounted) await _loadCurrentTab();
+                  },
+                  icon: FaIcon(
+                    FontAwesomeIcons.kitchenSet,
+                    size: 13,
+                    color: mono.primary,
+                  ),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Build Recipe'),
                   ),
                 ),
-              );
-              if (mounted) await _loadCurrentTab();
-            },
-            icon: FaIcon(
-              FontAwesomeIcons.kitchenSet,
-              size: 13,
-              color: mono.primary,
-            ),
-            label: const Text('Build New Custom Recipe'),
+              ),
+              const SizedBox(width: 8),
+              StudioActionPill(
+                label: 'Import Code / QR',
+                icon: FontAwesomeIcons.qrcode,
+                accentColor: mono.accentCarbs,
+                onTap: _importRecipeFromSheet,
+              ),
+            ],
           );
         }
 
-        final int itemIdx =
-            _activeTab == _SearchTab.recipes ? index - 1 : index;
+        if (showFrequentStrip && index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              StudioSectionHeader(
+                title: 'Recent & Frequent (1-Tap Log)',
+                icon: FontAwesomeIcons.clockRotateLeft,
+                trailing: Text(
+                  '${_frequentItems.length} staples',
+                  style: AppTypography.caption(mono.muted),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 84,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _frequentItems.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (BuildContext fCtx, int fIdx) {
+                    final FoodItem freq = _frequentItems[fIdx];
+                    final double factor = freq.defaultServingG / 100.0;
+                    final double fKcal = freq.kcalPer100g * factor;
+                    final double fP = freq.proteinPer100g * factor;
+                    return SizedBox(
+                      width: 176,
+                      child: MonoCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        accentColor: mono.accentProtein,
+                        onTap: () => _selectLocalItem(freq),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    freq.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.subtitle(mono.primary)
+                                        .copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Tooltip(
+                                  message: '1-Tap Log',
+                                  child: InkWell(
+                                    onTap: () => _quickLogFrequent(freq),
+                                    borderRadius: BorderRadius.circular(7),
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: mono.elevated,
+                                        borderRadius: BorderRadius.circular(7),
+                                        border: Border.all(
+                                          color: mono.border,
+                                          width: mono.borderWidth,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: FaIcon(
+                                        FontAwesomeIcons.plus,
+                                        size: 10,
+                                        color: mono.studioColors
+                                            ? mono.accentCarbs
+                                            : mono.emphasis,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              '${freq.defaultServingG.round()}g · ${fKcal.round()} kcal · ${fP.toStringAsFixed(0)}g P',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.monoNumber(
+                                mono.secondary,
+                                size: 10.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              const StudioSectionHeader(
+                title: 'All Local Foods',
+                icon: FontAwesomeIcons.utensils,
+              ),
+            ],
+          );
+        }
+
+        final int itemIdx = hasHeaderRow ? index - 1 : index;
         final FoodItem item = _localItems[itemIdx];
         final double factor = item.defaultServingG / 100.0;
         final double servingKcal = item.kcalPer100g * factor;
@@ -602,10 +810,10 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                         ),
                         if (item.isRecipe) ...<Widget>[
                           const SizedBox(width: 6),
-                          _TinyTag(label: 'RECIPE'),
+                          const _TinyTag(label: 'RECIPE'),
                         ] else if (item.isCustom) ...<Widget>[
                           const SizedBox(width: 6),
-                          _TinyTag(label: 'CUSTOM'),
+                          const _TinyTag(label: 'CUSTOM'),
                         ],
                       ],
                     ),
@@ -619,12 +827,45 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                       style: AppTypography.caption(mono.secondary),
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      'P ${servingP.toStringAsFixed(1)}g  ·  C ${servingC.toStringAsFixed(1)}g  ·  F ${servingF.toStringAsFixed(1)}g',
-                      style: AppTypography.monoNumber(
-                        mono.secondary,
-                        size: 11,
-                        weight: FontWeight.w500,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          _MacroDot(color: mono.accentProtein),
+                          const SizedBox(width: 3),
+                          Text(
+                            'P ${servingP.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          _MacroDot(color: mono.accentCarbs),
+                          const SizedBox(width: 3),
+                          Text(
+                            'C ${servingC.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          _MacroDot(color: mono.accentFat),
+                          const SizedBox(width: 3),
+                          Text(
+                            'F ${servingF.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -637,7 +878,7 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                   Text(
                     '${servingKcal.round()}',
                     style: AppTypography.monoNumber(
-                      mono.emphasis,
+                      mono.studioColors ? mono.accentExpenditure : mono.emphasis,
                       size: 17,
                       weight: FontWeight.w700,
                     ),
@@ -648,7 +889,19 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                   ),
                 ],
               ),
-              const SizedBox(width: 6),
+              if (item.isRecipe) ...<Widget>[
+                const SizedBox(width: 2),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Share Recipe QR / Code',
+                  onPressed: () => _shareRecipeItem(item),
+                  icon: FaIcon(
+                    FontAwesomeIcons.qrcode,
+                    size: 14,
+                    color: mono.studioColors ? mono.accentCarbs : mono.primary,
+                  ),
+                ),
+              ],
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: item.isFavorite ? 'Remove favorite' : 'Add favorite',
@@ -830,12 +1083,45 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                       style: AppTypography.caption(mono.secondary),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'P ${protein.toStringAsFixed(1)}g  ·  C ${carbs.toStringAsFixed(1)}g  ·  F ${fat.toStringAsFixed(1)}g',
-                      style: AppTypography.monoNumber(
-                        mono.secondary,
-                        size: 11,
-                        weight: FontWeight.w500,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          _MacroDot(color: mono.accentProtein),
+                          const SizedBox(width: 3),
+                          Text(
+                            'P ${protein.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          _MacroDot(color: mono.accentCarbs),
+                          const SizedBox(width: 3),
+                          Text(
+                            'C ${carbs.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          _MacroDot(color: mono.accentFat),
+                          const SizedBox(width: 3),
+                          Text(
+                            'F ${fat.toStringAsFixed(1)}g',
+                            style: AppTypography.monoNumber(
+                              mono.secondary,
+                              size: 11,
+                              weight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -848,7 +1134,7 @@ class _FoodSearchSheetBodyState extends ConsumerState<_FoodSearchSheetBody> {
                   Text(
                     '${kcal.round()}',
                     style: AppTypography.monoNumber(
-                      mono.emphasis,
+                      mono.studioColors ? mono.accentExpenditure : mono.emphasis,
                       size: 17,
                       weight: FontWeight.w700,
                     ),
@@ -962,6 +1248,7 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
             quantityG: _grams,
           );
       await ref.read(nutroActionsProvider).refreshExpenditure();
+      await ref.read(nutroActionsProvider).syncHomeWidget();
       HapticService.medium();
       if (mounted) {
         Navigator.of(context).pop<bool>(true);
@@ -971,15 +1258,62 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
     }
   }
 
+  void _fitRemainingKcal(MacroTargets targets, DailyMacroTotals totals) {
+    final double remKcal =
+        (targets.calories - totals.calories).clamp(0.0, 10000.0);
+    if (widget.item.kcalPer100g <= 0 || remKcal <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            remKcal <= 0
+                ? 'Daily calorie target already reached.'
+                : 'This food has 0 kcal per 100g.',
+          ),
+        ),
+      );
+      return;
+    }
+    HapticService.selection();
+    final double g =
+        (remKcal / (widget.item.kcalPer100g / 100.0)).clamp(1.0, 5000.0);
+    _setGrams(g);
+  }
+
+  void _fitRemainingProtein(MacroTargets targets, DailyMacroTotals totals) {
+    final double remProtein =
+        (targets.proteinG - totals.proteinG).clamp(0.0, 500.0);
+    if (widget.item.proteinPer100g <= 0 || remProtein <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            remProtein <= 0
+                ? 'Daily protein target already reached.'
+                : 'This food has 0g protein per 100g.',
+          ),
+        ),
+      );
+      return;
+    }
+    HapticService.selection();
+    final double g =
+        (remProtein / (widget.item.proteinPer100g / 100.0)).clamp(1.0, 5000.0);
+    _setGrams(g);
+  }
+
   @override
   Widget build(BuildContext context) {
     final MonoPalette mono = context.mono;
+    final MacroTargets targets = ref.watch(effectiveDayTargetsProvider);
+    final DailyMacroTotals totals = ref.watch(selectedDayMacroTotalsProvider);
     final double factor = _grams / 100.0;
     final double kcal = widget.item.kcalPer100g * factor;
     final double protein = widget.item.proteinPer100g * factor;
     final double carbs = widget.item.carbsPer100g * factor;
     final double fat = widget.item.fatPer100g * factor;
     final double fiber = widget.item.fiberPer100g * factor;
+    final double? proteinEfficiency = widget.item.kcalPer100g > 0
+        ? widget.item.proteinPer100g / (widget.item.kcalPer100g / 100.0)
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -989,39 +1323,88 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
         children: <Widget>[
           // Live scaled macro summary card
           MonoCard(
+            accentColor: mono.accentExpenditure,
             backgroundColor: mono.card,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'PORTION ENERGY',
-                          style: AppTypography.microLabel(mono.secondary),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: <Widget>[
-                            RollingNumber(
-                              value: kcal,
-                              decimals: 0,
-                              style: AppTypography.displayMetric(mono.emphasis),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'kcal',
-                              style: AppTypography.subtitle(mono.secondary),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'PORTION ENERGY',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.microLabel(mono.secondary),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: <Widget>[
+                              RollingNumber(
+                                value: kcal,
+                                decimals: 0,
+                                style: AppTypography.displayMetric(
+                                  mono.studioColors
+                                      ? mono.accentExpenditure
+                                      : mono.emphasis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'kcal',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.subtitle(mono.secondary),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (proteinEfficiency != null) ...<Widget>[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: mono.elevated,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: mono.border,
+                                  width: mono.borderWidth,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  _MacroDot(color: mono.accentProtein),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      '${proteinEfficiency.toStringAsFixed(1)} g / 100 kcal',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.monoNumber(
+                                        mono.primary,
+                                        size: 10.5,
+                                        weight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
@@ -1061,6 +1444,7 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
                       child: _PortionMacroBox(
                         label: 'PROTEIN',
                         value: '${protein.toStringAsFixed(1)}g',
+                        dotColor: mono.accentProtein,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1068,6 +1452,7 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
                       child: _PortionMacroBox(
                         label: 'CARBS',
                         value: '${carbs.toStringAsFixed(1)}g',
+                        dotColor: mono.accentCarbs,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1075,6 +1460,7 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
                       child: _PortionMacroBox(
                         label: 'FAT',
                         value: '${fat.toStringAsFixed(1)}g',
+                        dotColor: mono.accentFat,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1082,12 +1468,38 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
                       child: _PortionMacroBox(
                         label: 'FIBER',
                         value: '${fiber.toStringAsFixed(1)}g',
+                        dotColor: mono.accentHydration,
                       ),
                     ),
                   ],
                 ),
               ],
             ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // MacroFactor Smart Remaining Solvers
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: StudioActionPill(
+                  label: 'Fit Remaining kcal',
+                  icon: FontAwesomeIcons.fireFlameCurved,
+                  accentColor: mono.accentExpenditure,
+                  onTap: () => _fitRemainingKcal(targets, totals),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: StudioActionPill(
+                  label: 'Fit Remaining Protein',
+                  icon: FontAwesomeIcons.bullseye,
+                  accentColor: mono.accentProtein,
+                  onTap: () => _fitRemainingProtein(targets, totals),
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(height: 14),
@@ -1195,11 +1607,14 @@ class _LogPortionSheetBodyState extends ConsumerState<_LogPortionSheetBody> {
                         ),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        '$multLabel (${targetG.round()}g)',
-                        style: AppTypography.caption(
-                          isSelected ? mono.onEmphasis : mono.secondary,
-                        ).copyWith(fontWeight: FontWeight.w600, fontSize: 10),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$multLabel (${targetG.round()}g)',
+                          style: AppTypography.caption(
+                            isSelected ? mono.onEmphasis : mono.secondary,
+                          ).copyWith(fontWeight: FontWeight.w600, fontSize: 10),
+                        ),
                       ),
                     ),
                   ),
@@ -1859,10 +2274,12 @@ class _PortionMacroBox extends StatelessWidget {
   const _PortionMacroBox({
     required this.label,
     required this.value,
+    this.dotColor,
   });
 
   final String label;
   final String value;
+  final Color? dotColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1876,21 +2293,54 @@ class _PortionMacroBox extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Text(
-            value,
-            style: AppTypography.monoNumber(
-              mono.emphasis,
-              size: 14,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.monoNumber(
+                mono.emphasis,
+                size: 14,
+                weight: FontWeight.w700,
+              ),
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: AppTypography.microLabel(mono.secondary)
-                .copyWith(fontSize: 9),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (dotColor != null) ...<Widget>[
+                  _MacroDot(color: dotColor!),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: AppTypography.microLabel(mono.secondary)
+                      .copyWith(fontSize: 9),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MacroDot extends StatelessWidget {
+  const _MacroDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
       ),
     );
   }

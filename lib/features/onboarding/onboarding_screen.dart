@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/database/app_database.dart';
+import '../../core/providers/app_providers.dart';
 import '../../core/services/haptic_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -45,6 +47,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   int _currentStep = 0;
   bool _isSubmitting = false;
+  double? _goalWeightKg;
   late final TextEditingController _nameController;
   final ScrollController _scrollController = ScrollController();
 
@@ -101,9 +104,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     HapticService.medium();
 
     try {
+      final ProfileDao profileDao = ref.read(profileDaoProvider);
+      final double? pendingGoalWeightKg = _goalWeightKg;
       await ref
           .read(onboardingControllerProvider.notifier)
           .completeOnboarding(ref);
+      if (pendingGoalWeightKg != null) {
+        await profileDao.setGoalWeightKg(pendingGoalWeightKg);
+      }
       if (!mounted) return;
       widget.onCompleted?.call();
     } catch (error) {
@@ -237,30 +245,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: <Widget>[
                     Text(
                       'STEP ${_currentStep + 1} OF $_totalSteps',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.secondary),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _stepLabels[_currentStep],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.title(mono.primary),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: mono.card,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: mono.border,
-                    width: mono.borderWidth,
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                ),
-                child: Text(
-                  'NUTROFACTOR',
-                  style: AppTypography.microLabel(mono.primary),
+                  decoration: BoxDecoration(
+                    color: mono.card,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    'NUTROFACTOR',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.microLabel(mono.primary),
+                  ),
                 ),
               ),
             ],
@@ -270,8 +290,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             children: List<Widget>.generate(_totalSteps, (int index) {
               final bool isCompleted = index < _currentStep;
               final bool isActive = index == _currentStep;
+              final Color activeBarColor = mono.studioColors
+                  ? mono.accentEnergyBalance
+                  : mono.emphasis;
               final Color barColor = isCompleted || isActive
-                  ? mono.emphasis
+                  ? activeBarColor
                   : mono.border;
               return Expanded(
                 child: Padding(
@@ -329,7 +352,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(isLastStep ? 'Launch NutroFactor' : 'Continue'),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isLastStep ? 'Launch NutroFactor' : 'Continue',
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     FaIcon(
                       isLastStep
@@ -506,19 +536,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           style: AppTypography.microLabel(mono.secondary),
                         ),
                         const SizedBox(height: 4),
-                        RollingNumber(
-                          value: draft.age.toDouble(),
-                          suffix: ' yrs',
-                          useCommas: false,
-                          style: AppTypography.monoNumber(
-                            mono.emphasis,
-                            size: 22,
-                            weight: FontWeight.w700,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: RollingNumber(
+                            value: draft.age.toDouble(),
+                            suffix: ' yrs',
+                            useCommas: false,
+                            style: AppTypography.monoNumber(
+                              mono.emphasis,
+                              size: 22,
+                              weight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   _MonoStepperControls(
                     onDecrement: draft.age > 16
                         ? () {
@@ -571,10 +606,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Text(
-                                  'HEIGHT',
-                                  style:
-                                      AppTypography.microLabel(mono.secondary),
+                                Flexible(
+                                  child: Text(
+                                    'HEIGHT',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        AppTypography.microLabel(mono.secondary),
+                                  ),
                                 ),
                                 const SizedBox(width: 6),
                                 FaIcon(
@@ -585,12 +624,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              heightDisplay,
-                              style: AppTypography.monoNumber(
-                                mono.emphasis,
-                                size: 22,
-                                weight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                heightDisplay,
+                                style: AppTypography.monoNumber(
+                                  mono.emphasis,
+                                  size: 22,
+                                  weight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -598,6 +641,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   _MonoStepperControls(
                     onDecrement: draft.heightCm > 130
                         ? () {
@@ -655,10 +699,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Text(
-                                  'CURRENT WEIGHT',
-                                  style:
-                                      AppTypography.microLabel(mono.secondary),
+                                Flexible(
+                                  child: Text(
+                                    'CURRENT WEIGHT',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        AppTypography.microLabel(mono.secondary),
+                                  ),
                                 ),
                                 const SizedBox(width: 6),
                                 FaIcon(
@@ -669,12 +717,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              weightDisplay,
-                              style: AppTypography.monoNumber(
-                                mono.emphasis,
-                                size: 22,
-                                weight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                weightDisplay,
+                                style: AppTypography.monoNumber(
+                                  mono.emphasis,
+                                  size: 22,
+                                  weight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -682,6 +734,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   _MonoStepperControls(
                     onDecrement: draft.weightKg > 35.5
                         ? () {
@@ -744,6 +797,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: draft.usesKatchMcArdle,
                     onChanged: (bool val) {
@@ -762,19 +816,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: 12),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      '${draft.bodyFatPct!.toStringAsFixed(1)}% Body Fat',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 18,
-                        weight: FontWeight.w700,
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${draft.bodyFatPct!.toStringAsFixed(1)}% Body Fat',
+                          style: AppTypography.monoNumber(
+                            mono.emphasis,
+                            size: 18,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
-                    Text(
-                      'LBM ${UnitFormatter.formatWeight(draft.leanBodyMassKg ?? 0, draft.unitSystem, decimals: 1)}',
-                      style: AppTypography.caption(mono.secondary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          'LBM ${UnitFormatter.formatWeight(draft.leanBodyMassKg ?? 0, draft.unitSystem, decimals: 1)}',
+                          style: AppTypography.monoNumber(
+                            mono.secondary,
+                            size: 11.5,
+                            weight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -829,6 +899,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         // Live Cold-Start Preview Strip
         MonoCard(
           elevated: true,
+          accentColor: mono.accentExpenditure,
           child: Row(
             children: <Widget>[
               Expanded(
@@ -837,16 +908,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: <Widget>[
                     Text(
                       'ESTIMATED BMR (${draft.bmrFormulaName.toUpperCase()})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.secondary),
                     ),
                     const SizedBox(height: 4),
-                    RollingNumber(
-                      value: draft.coldStartBmr,
-                      suffix: ' kcal',
-                      style: AppTypography.monoNumber(
-                        mono.primary,
-                        size: 18,
-                        weight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RollingNumber(
+                        value: draft.coldStartBmr,
+                        suffix: ' kcal',
+                        style: AppTypography.monoNumber(
+                          mono.primary,
+                          size: 18,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -864,16 +941,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: <Widget>[
                     Text(
                       'COLD-START TDEE',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.secondary),
                     ),
                     const SizedBox(height: 4),
-                    RollingNumber(
-                      value: draft.coldStartTdee,
-                      suffix: ' kcal',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 18,
-                        weight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RollingNumber(
+                        value: draft.coldStartTdee,
+                        suffix: ' kcal',
+                        style: AppTypography.monoNumber(
+                          mono.studioColors
+                              ? mono.accentExpenditure
+                              : mono.emphasis,
+                          size: 18,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1059,31 +1144,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         // Weekly Rate Slider & Live Projections
         MonoCard(
           elevated: true,
+          accentColor: mono.accentWeightTrend,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    'WEEKLY RATE',
-                    style: AppTypography.microLabel(mono.secondary),
-                  ),
-                  _MonoPillBadge(
-                    icon: FontAwesomeIcons.gaugeHigh,
-                    label: _ratePaceLabel(
-                      draft.goalType,
-                      draft.weeklyRateMagnitudePct,
+                  Expanded(
+                    child: Text(
+                      'WEEKLY RATE',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.microLabel(mono.secondary),
                     ),
-                    inverted: true,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: _MonoPillBadge(
+                      icon: FontAwesomeIcons.gaugeHigh,
+                      label: _ratePaceLabel(
+                        draft.goalType,
+                        draft.weeklyRateMagnitudePct,
+                      ),
+                      inverted: true,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               if (draft.goalType == 'maintain') ...<Widget>[
-                Text(
-                  '0.00% BW / week',
-                  style: AppTypography.displayMetric(mono.emphasis),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '0.00% BW / week',
+                    style: AppTypography.displayMetric(mono.emphasis),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -1095,19 +1192,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: <Widget>[
-                    Text(
-                      '${draft.goalType == 'lose' ? '-' : '+'}${draft.weeklyRateMagnitudePct.toStringAsFixed(2)}%',
-                      style: AppTypography.displayMetric(mono.emphasis),
+                    Flexible(
+                      flex: 0,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${draft.goalType == 'lose' ? '-' : '+'}${draft.weeklyRateMagnitudePct.toStringAsFixed(2)}%',
+                          style: AppTypography.displayMetric(
+                            mono.studioColors
+                                ? mono.accentWeightTrend
+                                : mono.emphasis,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'BW / week',
-                      style: AppTypography.subtitle(mono.secondary),
+                    Flexible(
+                      child: Text(
+                        'BW / week',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subtitle(mono.secondary),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                _buildGoalRateSlider(draft, controller),
+                _buildGoalRateSlider(draft, controller, mono),
               ],
               const SizedBox(height: 12),
               Divider(
@@ -1125,6 +1237,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       mono: mono,
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: _MetricReadoutColumn(
                       label: 'DAILY ENERGY DELTA',
@@ -1147,19 +1260,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      'Initial Daily Target',
-                      style: AppTypography.subtitle(mono.secondary),
+                    Expanded(
+                      child: Text(
+                        'Initial Daily Target',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subtitle(mono.secondary),
+                      ),
                     ),
-                    RollingNumber(
-                      value: targets.calories.toDouble(),
-                      suffix: ' kcal',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 20,
-                        weight: FontWeight.w700,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: RollingNumber(
+                          value: targets.calories.toDouble(),
+                          suffix: ' kcal',
+                          style: AppTypography.monoNumber(
+                            mono.emphasis,
+                            size: 20,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1191,13 +1315,306 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        _buildGoalWeightCard(context, mono, draft),
       ],
     );
+  }
+
+  Widget _buildGoalWeightCard(
+    BuildContext context,
+    MonoPalette mono,
+    OnboardingDraft draft,
+  ) {
+    final bool hasGoalWeight = _goalWeightKg != null;
+    final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
+    final double goalKg = (_goalWeightKg ?? draft.weightKg).clamp(35.0, 200.0);
+    final double deltaKg = goalKg - draft.weightKg;
+    final double weeklyDeltaKg = draft.projectedWeeklyWeightDeltaKg;
+    final int? etaWeeks = (hasGoalWeight &&
+            weeklyDeltaKg.abs() > 0.02 &&
+            deltaKg * weeklyDeltaKg > 0)
+        ? (deltaKg.abs() / weeklyDeltaKg.abs()).ceil()
+        : null;
+    final double deltaDisplay =
+        UnitFormatter.displayWeight(deltaKg, draft.unitSystem);
+    final String weightUnit = UnitFormatter.weightUnit(draft.unitSystem);
+    final String signedDelta =
+        '${deltaDisplay > 0 ? '+' : ''}${deltaDisplay.toStringAsFixed(1)} $weightUnit';
+
+    return MonoCard(
+      accentColor: mono.accentWeightTrend,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              FaBadge(
+                icon: FontAwesomeIcons.bullseye,
+                size: 36,
+                iconSize: 15,
+                accentColor: mono.accentWeightTrend,
+                inverted: hasGoalWeight,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Goal Weight (Optional)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.title(mono.primary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasGoalWeight
+                          ? 'Target milestone for Dashboard trajectory'
+                          : 'Track target weight & ETA alongside rate',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.secondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                value: hasGoalWeight,
+                onChanged: (bool enabled) {
+                  HapticService.selection();
+                  setState(() {
+                    if (!enabled) {
+                      _goalWeightKg = null;
+                    } else {
+                      final double offset = switch (draft.goalType) {
+                        'lose' => -5.0,
+                        'gain' || 'reverse' => 5.0,
+                        _ => 0.0,
+                      };
+                      _goalWeightKg = (draft.weightKg + offset)
+                          .clamp(35.0, 200.0)
+                          .toDouble();
+                    }
+                  });
+                },
+              ),
+            ],
+          ),
+          if (hasGoalWeight) ...<Widget>[
+            const SizedBox(height: 12),
+            Divider(
+              height: 1,
+              thickness: mono.borderWidth,
+              color: mono.border,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _showGoalWeightInputSheet(
+                      context: context,
+                      draft: draft,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  'TARGET WEIGHT',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      AppTypography.microLabel(mono.secondary),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              FaIcon(
+                                FontAwesomeIcons.penToSquare,
+                                size: 10,
+                                color: mono.muted,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              UnitFormatter.formatWeight(
+                                goalKg,
+                                draft.unitSystem,
+                                decimals: 1,
+                              ),
+                              style: AppTypography.monoNumber(
+                                mono.studioColors
+                                    ? mono.accentWeightTrend
+                                    : mono.emphasis,
+                                size: 22,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _MonoStepperControls(
+                  onDecrement: goalKg > 35.5
+                      ? () {
+                          HapticService.selection();
+                          final double stepKg =
+                              isImperial ? (0.5 / UnitFormatter.kgToLb) : 0.5;
+                          setState(() {
+                            _goalWeightKg = (goalKg - stepKg)
+                                .clamp(35.0, 200.0)
+                                .toDouble();
+                          });
+                        }
+                      : null,
+                  onIncrement: goalKg < 199.5
+                      ? () {
+                          HapticService.selection();
+                          final double stepKg =
+                              isImperial ? (0.5 / UnitFormatter.kgToLb) : 0.5;
+                          setState(() {
+                            _goalWeightKg = (goalKg + stepKg)
+                                .clamp(35.0, 200.0)
+                                .toDouble();
+                          });
+                        }
+                      : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Slider(
+              value: goalKg,
+              min: 35.0,
+              max: 200.0,
+              divisions: 330,
+              activeColor: mono.studioColors
+                  ? mono.accentWeightTrend
+                  : mono.emphasis,
+              onChanged: (double v) {
+                setState(() {
+                  _goalWeightKg = (v * 2).round() / 2.0;
+                });
+              },
+            ),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    'Net change: $signedDelta',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.monoNumber(
+                      mono.secondary,
+                      size: 11.5,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (etaWeeks != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      '~$etaWeeks wks at rate',
+                      style: AppTypography.monoNumber(
+                        mono.studioColors
+                            ? mono.accentWeightTrend
+                            : mono.primary,
+                        size: 11.5,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showGoalWeightInputSheet({
+    required BuildContext context,
+    required OnboardingDraft draft,
+  }) async {
+    final bool isImperial = UnitFormatter.isImperial(draft.unitSystem);
+    final double currentGoalKg = _goalWeightKg ?? draft.weightKg;
+    final TextEditingController textCtrl = TextEditingController(
+      text: UnitFormatter.displayWeight(currentGoalKg, draft.unitSystem)
+          .toStringAsFixed(1),
+    );
+
+    await showMonoBottomSheet<void>(
+      context: context,
+      title: 'Enter Goal Weight',
+      subtitle:
+          isImperial ? 'Enter target weight in lb' : 'Enter target weight in kg',
+      builder: (BuildContext sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              TextField(
+                controller: textCtrl,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                decoration: InputDecoration(
+                  labelText:
+                      isImperial ? 'Goal Weight (lb)' : 'Goal Weight (kg)',
+                  suffixText: UnitFormatter.weightUnit(draft.unitSystem),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  final double? parsed = double.tryParse(textCtrl.text.trim());
+                  if (parsed != null && parsed > 0) {
+                    final double kg = UnitFormatter.inputWeightToKg(
+                      parsed,
+                      draft.unitSystem,
+                    ).clamp(35.0, 200.0).toDouble();
+                    setState(() => _goalWeightKg = kg);
+                    HapticService.light();
+                  }
+                  Navigator.of(sheetContext).pop();
+                },
+                child: const Text('Apply Goal Weight'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    textCtrl.dispose();
   }
 
   Widget _buildGoalRateSlider(
     OnboardingDraft draft,
     OnboardingController controller,
+    MonoPalette mono,
   ) {
     final double minRate;
     final double maxRate;
@@ -1232,6 +1649,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           min: minRate,
           max: maxRate,
           divisions: divisions,
+          activeColor:
+              mono.studioColors ? mono.accentWeightTrend : mono.emphasis,
           onChanged: (double v) {
             controller.setTargetWeeklyRatePct(v);
           },
@@ -1239,13 +1658,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(
-              '${minRate.toStringAsFixed(2)}%',
-              style: AppTypography.caption(context.mono.muted),
+            Flexible(
+              child: Text(
+                '${minRate.toStringAsFixed(2)}%',
+                style: AppTypography.monoNumber(
+                  mono.muted,
+                  size: 11,
+                  weight: FontWeight.w500,
+                ),
+              ),
             ),
-            Text(
-              '${maxRate.toStringAsFixed(2)}%',
-              style: AppTypography.caption(context.mono.muted),
+            Flexible(
+              child: Text(
+                '${maxRate.toStringAsFixed(2)}%',
+                style: AppTypography.monoNumber(
+                  mono.muted,
+                  size: 11,
+                  weight: FontWeight.w500,
+                ),
+              ),
             ),
           ],
         ),
@@ -1279,6 +1710,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: MonoCard(
               elevated: selected,
+              accentColor: selected ? mono.accentEnergyBalance : null,
               borderColor: selected ? mono.emphasis : mono.border,
               borderWidth: selected ? (mono.borderWidth + 0.5) : mono.borderWidth,
               onTap: () {
@@ -1295,6 +1727,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         size: 40,
                         iconSize: 16,
                         inverted: selected,
+                        accentColor:
+                            selected ? mono.accentEnergyBalance : null,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1303,16 +1737,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           children: <Widget>[
                             Text(
                               option.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTypography.title(mono.emphasis),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               option.badge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTypography.microLabel(mono.secondary),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
                       _SelectionIndicator(selected: selected),
                     ],
                   ),
@@ -1348,10 +1787,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               color: selected ? mono.emphasis : mono.secondary,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              h,
-                              style: AppTypography.caption(
-                                selected ? mono.primary : mono.secondary,
+                            Flexible(
+                              child: Text(
+                                h,
+                                style: AppTypography.caption(
+                                  selected ? mono.primary : mono.secondary,
+                                ),
                               ),
                             ),
                           ],
@@ -1435,22 +1876,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
         // Protein per kg Slider
         MonoCard(
+          accentColor: mono.accentProtein,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    'PROTEIN ANCHOR',
-                    style: AppTypography.microLabel(mono.secondary),
+                  Expanded(
+                    child: Text(
+                      'PROTEIN ANCHOR',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.microLabel(mono.secondary),
+                    ),
                   ),
-                  Text(
-                    '${draft.proteinPerKg.toStringAsFixed(2)} g/kg · ${proteinPerLb.toStringAsFixed(2)} g/lb',
-                    style: AppTypography.monoNumber(
-                      mono.emphasis,
-                      size: 14,
-                      weight: FontWeight.w700,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${draft.proteinPerKg.toStringAsFixed(2)} g/kg · ${proteinPerLb.toStringAsFixed(2)} g/lb',
+                        style: AppTypography.monoNumber(
+                          mono.studioColors
+                              ? mono.accentProtein
+                              : mono.emphasis,
+                          size: 14,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1461,6 +1915,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 min: 1.4,
                 max: 2.8,
                 divisions: 28,
+                activeColor:
+                    mono.studioColors ? mono.accentProtein : mono.emphasis,
                 onChanged: (double v) {
                   final double snapped = (v * 20).round() / 20.0;
                   controller.setProteinPerKg(snapped);
@@ -1469,13 +1925,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    '1.4 g/kg (Baseline)',
-                    style: AppTypography.caption(mono.muted),
+                  Flexible(
+                    child: Text(
+                      '1.4 g/kg (Baseline)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.muted),
+                    ),
                   ),
-                  Text(
-                    '2.8 g/kg (Peak)',
-                    style: AppTypography.caption(mono.muted),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '2.8 g/kg (Peak)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.muted),
+                    ),
                   ),
                 ],
               ),
@@ -1494,19 +1959,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         // Live RollingNumber Macro Breakdown Card
         MonoCard(
           elevated: true,
+          accentColor: mono.accentProtein,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    'LIVE DAILY ALLOCATION',
-                    style: AppTypography.microLabel(mono.secondary),
+                  Expanded(
+                    child: Text(
+                      'LIVE DAILY ALLOCATION',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.microLabel(mono.secondary),
+                    ),
                   ),
-                  Text(
-                    '${draft.goalType.toUpperCase()} TARGET',
-                    style: AppTypography.microLabel(mono.primary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      '${draft.goalType.toUpperCase()} TARGET',
+                      style: AppTypography.microLabel(mono.primary),
+                    ),
                   ),
                 ],
               ),
@@ -1515,20 +1988,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  RollingNumber(
-                    value: targets.calories.toDouble(),
-                    style: AppTypography.displayHero(mono.emphasis),
+                  Flexible(
+                    flex: 0,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RollingNumber(
+                        value: targets.calories.toDouble(),
+                        style: AppTypography.displayHero(mono.emphasis),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'kcal / day',
-                    style: AppTypography.subtitle(mono.secondary),
+                  Flexible(
+                    child: Text(
+                      'kcal / day',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.subtitle(mono.secondary),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
 
-              // Monochromatic Proportional Macro Split Bar
+              // Studio Proportional Macro Split Bar
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: SizedBox(
@@ -1537,17 +2021,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     children: <Widget>[
                       Expanded(
                         flex: (proteinPct * 1000).round().clamp(1, 1000),
-                        child: Container(color: mono.emphasis),
+                        child: Container(
+                          color: mono.studioColors
+                              ? mono.accentProtein
+                              : mono.emphasis,
+                        ),
                       ),
                       const SizedBox(width: 2),
                       Expanded(
                         flex: (carbsPct * 1000).round().clamp(1, 1000),
-                        child: Container(color: mono.secondary),
+                        child: Container(
+                          color: mono.studioColors
+                              ? mono.accentCarbs
+                              : mono.secondary,
+                        ),
                       ),
                       const SizedBox(width: 2),
                       Expanded(
                         flex: (fatPct * 1000).round().clamp(1, 1000),
-                        child: Container(color: mono.muted),
+                        child: Container(
+                          color: mono.studioColors
+                              ? mono.accentFat
+                              : mono.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -1561,7 +2057,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       label: 'PROTEIN',
                       grams: targets.proteinG.toDouble(),
                       percent: (proteinPct * 100).round(),
-                      swatchColor: mono.emphasis,
+                      swatchColor: mono.studioColors
+                          ? mono.accentProtein
+                          : mono.emphasis,
                       mono: mono,
                     ),
                   ),
@@ -1571,7 +2069,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       label: 'CARBS',
                       grams: targets.carbsG.toDouble(),
                       percent: (carbsPct * 100).round(),
-                      swatchColor: mono.secondary,
+                      swatchColor: mono.studioColors
+                          ? mono.accentCarbs
+                          : mono.secondary,
                       mono: mono,
                     ),
                   ),
@@ -1581,7 +2081,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       label: 'FAT',
                       grams: targets.fatG.toDouble(),
                       percent: (fatPct * 100).round(),
-                      swatchColor: mono.muted,
+                      swatchColor:
+                          mono.studioColors ? mono.accentFat : mono.muted,
                       mono: mono,
                     ),
                   ),
@@ -1635,15 +2136,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
         // Daily Step Goal Card
         MonoCard(
+          accentColor: mono.accentSteps,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const FaBadge(
+                  FaBadge(
                     icon: FontAwesomeIcons.shoePrints,
                     size: 38,
                     iconSize: 15,
+                    accentColor: mono.accentSteps,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1652,16 +2155,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       children: <Widget>[
                         Text(
                           'DAILY STEP GOAL',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.microLabel(mono.secondary),
                         ),
                         const SizedBox(height: 2),
-                        RollingNumber(
-                          value: draft.dailyStepGoal.toDouble(),
-                          suffix: ' steps',
-                          style: AppTypography.monoNumber(
-                            mono.emphasis,
-                            size: 22,
-                            weight: FontWeight.w700,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: RollingNumber(
+                            value: draft.dailyStepGoal.toDouble(),
+                            suffix: ' steps',
+                            style: AppTypography.monoNumber(
+                              mono.studioColors
+                                  ? mono.accentSteps
+                                  : mono.emphasis,
+                              size: 22,
+                              weight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -1675,6 +2186,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 min: 5000,
                 max: 20000,
                 divisions: 30,
+                activeColor:
+                    mono.studioColors ? mono.accentSteps : mono.emphasis,
                 onChanged: (double v) {
                   final int snapped = (v / 500).round() * 500;
                   controller.setDailyStepGoal(snapped);
@@ -1683,13 +2196,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    '~${UnitFormatter.formatDistance(estDistanceKm, draft.unitSystem)} / day',
-                    style: AppTypography.caption(mono.secondary),
+                  Flexible(
+                    child: Text(
+                      '~${UnitFormatter.formatDistance(estDistanceKm, draft.unitSystem)} / day',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.secondary),
+                    ),
                   ),
-                  Text(
-                    '~${estStepKcal.round()} active kcal',
-                    style: AppTypography.caption(mono.secondary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '~${estStepKcal.round()} active kcal',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(mono.secondary),
+                    ),
                   ),
                 ],
               ),
@@ -1700,15 +2222,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
         // Auto Dynamic Water Goal Card
         MonoCard(
+          accentColor: mono.accentHydration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const FaBadge(
+                  FaBadge(
                     icon: FontAwesomeIcons.glassWater,
                     size: 38,
                     iconSize: 15,
+                    accentColor: mono.accentHydration,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1717,16 +2241,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       children: <Widget>[
                         Text(
                           'Auto Dynamic Water Goal',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.title(mono.primary),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '35 ml/kg + 50 ml per 1,000 steps',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.caption(mono.secondary),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: draft.autoWaterGoal,
                     onChanged: (bool val) {
@@ -1749,23 +2278,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      draft.autoWaterGoal
-                          ? 'Calculated Hydration Target'
-                          : 'Manual Hydration Target',
-                      style: AppTypography.subtitle(mono.secondary),
+                    Expanded(
+                      child: Text(
+                        draft.autoWaterGoal
+                            ? 'Calculated Hydration Target'
+                            : 'Manual Hydration Target',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subtitle(mono.secondary),
+                      ),
                     ),
-                    RollingNumber(
-                      value: isImperial
-                          ? activeWaterGoalMl * UnitFormatter.mlToFlOz
-                          : activeWaterGoalMl.toDouble(),
-                      suffix: isImperial ? ' oz' : ' ml',
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 18,
-                        weight: FontWeight.w700,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: RollingNumber(
+                          value: isImperial
+                              ? activeWaterGoalMl * UnitFormatter.mlToFlOz
+                              : activeWaterGoalMl.toDouble(),
+                          suffix: isImperial ? ' oz' : ' ml',
+                          style: AppTypography.monoNumber(
+                            mono.studioColors
+                                ? mono.accentHydration
+                                : mono.emphasis,
+                            size: 18,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1778,6 +2320,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   min: 1500,
                   max: 6000,
                   divisions: 45,
+                  activeColor: mono.studioColors
+                      ? mono.accentHydration
+                      : mono.emphasis,
                   onChanged: (double v) {
                     final int snapped = (v / 100).round() * 100;
                     controller.setDailyWaterGoalMl(snapped);
@@ -1791,6 +2336,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
         // Reminder Interval & Wake Window Card
         MonoCard(
+          accentColor: mono.accentHydration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -1802,6 +2348,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         : FontAwesomeIcons.bellSlash,
                     size: 38,
                     iconSize: 15,
+                    accentColor: mono.accentHydration,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1810,6 +2357,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       children: <Widget>[
                         Text(
                           'Wake-Window Reminders',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.title(mono.primary),
                         ),
                         const SizedBox(height: 2),
@@ -1817,11 +2366,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           draft.waterRemindersEnabled
                               ? '${previewSlots.length} alerts/day · auto-pauses at 100% goal'
                               : 'Hydration alerts disabled',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.caption(mono.secondary),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: draft.waterRemindersEnabled,
                     onChanged: (bool val) {
@@ -1965,12 +2517,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                       });
                                     },
                                   ),
-                                  Text(
-                                    selectedHour.toString().padLeft(2, '0'),
-                                    style: AppTypography.monoNumber(
-                                      mono.emphasis,
-                                      size: 20,
-                                      weight: FontWeight.w700,
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        selectedHour.toString().padLeft(2, '0'),
+                                        style: AppTypography.monoNumber(
+                                          mono.emphasis,
+                                          size: 20,
+                                          weight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   FaBadge(
@@ -2020,12 +2577,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                       });
                                     },
                                   ),
-                                  Text(
-                                    selectedMinute.toString().padLeft(2, '0'),
-                                    style: AppTypography.monoNumber(
-                                      mono.emphasis,
-                                      size: 20,
-                                      weight: FontWeight.w700,
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        selectedMinute.toString().padLeft(2, '0'),
+                                        style: AppTypography.monoNumber(
+                                          mono.emphasis,
+                                          size: 20,
+                                          weight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   FaBadge(

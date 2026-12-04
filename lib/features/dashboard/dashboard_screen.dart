@@ -12,6 +12,7 @@ import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/dashboard/widgets/configure_dashboard_sheet.dart';
 import 'package:nutrofactor/features/dashboard/widgets/expenditure_card.dart';
 import 'package:nutrofactor/features/dashboard/widgets/habit_strip.dart';
@@ -124,278 +125,237 @@ class DashboardScreen extends ConsumerWidget {
     final String dateLabel = _formatSelectedDate(selectedDate, today);
     final String greeting = _buildGreeting(profile?.name ?? '');
 
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: <Widget>[
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate(
-                <Widget>[
-                  // Top Header: Brand Mark, Greeting, Quick Check-In badge.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      const FaBadge(
-                        icon: FontAwesomeIcons.cubes,
-                        size: 40,
-                        iconSize: 16,
-                        inverted: true,
+    return Scaffold(
+      backgroundColor: mono.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: <Widget>[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate(
+                  <Widget>[
+                    // Unified Studio Top Header
+                    StudioPageHeader(
+                      eyebrow: 'NUTROFACTOR STUDIO',
+                      title: greeting,
+                      icon: FontAwesomeIcons.cubes,
+                      actions: <Widget>[
+                        FaBadge(
+                          icon: FontAwesomeIcons.sliders,
+                          size: 38,
+                          iconSize: 15,
+                          accentColor: mono.accentWeightTrend,
+                          onTap: () {
+                            HapticService.light();
+                            showConfigureDashboardSheet(context, ref);
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        FaBadge(
+                          icon: FontAwesomeIcons.clipboardCheck,
+                          size: 38,
+                          iconSize: 15,
+                          accentColor: mono.accentExpenditure,
+                          onTap: () => _triggerOrNavigate(ref, onOpenCheckIn, 3),
+                        ),
+                      ],
+                    ).animate().fadeIn(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                        ),
+                    const SizedBox(height: 14),
+
+                    // Date Switcher Bar
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'NUTROFACTOR',
-                              style: AppTypography.microLabel(mono.secondary)
-                                  .copyWith(letterSpacing: 1.8),
+                      decoration: BoxDecoration(
+                        color: mono.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: mono.border,
+                          width: mono.borderWidth,
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          _DateArrowButton(
+                            icon: FontAwesomeIcons.chevronLeft,
+                            onTap: () => _shiftDate(ref, -1),
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => _pickDate(context, ref),
+                              behavior: HitTestBehavior.opaque,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  FaIcon(
+                                    FontAwesomeIcons.calendarDay,
+                                    size: 12,
+                                    color: mono.secondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      dateLabel,
+                                      style: AppTypography.subtitle(mono.primary)
+                                          .copyWith(fontWeight: FontWeight.w600),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (!isToday) ...<Widget>[
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      flex: 0,
+                                      child: GestureDetector(
+                                        onTap: () => _jumpToToday(ref),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: mono.emphasis,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            'TODAY',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTypography.microLabel(
+                                              mono.onEmphasis,
+                                            ).copyWith(fontSize: 8.5),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 2),
+                          ),
+                          _DateArrowButton(
+                            icon: FontAwesomeIcons.chevronRight,
+                            onTap: () => _shiftDate(ref, 1),
+                          ),
+                        ],
+                      ),
+                    ).animate().fadeIn(
+                          duration: const Duration(milliseconds: 240),
+                          delay: const Duration(milliseconds: 25),
+                        ),
+
+                    // Live Active Fasting Slim Banner (conditional)
+                    if (activeFast != null) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ActiveFastingBanner(
+                        session: activeFast,
+                        onTap: () {
+                          HapticService.light();
+                          ref.read(navTabIndexProvider.notifier).state = 4;
+                        },
+                      ).animate().fadeIn(
+                            duration: const Duration(milliseconds: 260),
+                          ),
+                    ],
+
+                    const SizedBox(height: 14),
+
+                    StudioSectionHeader(
+                      title: 'Daily Telemetry',
+                      icon: FontAwesomeIcons.cubes,
+                      trailing: Text(
+                        '${visibleModules.length} active',
+                        style: AppTypography.caption(mono.muted).copyWith(
+                          fontFeatures: AppTypography.tabularFigures,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Dynamic modular dashboard sections ordered by user priority
+                    for (int i = 0; i < visibleModules.length; i++) ...<Widget>[
+                      _buildModuleSection(
+                        context: context,
+                        ref: ref,
+                        moduleId: visibleModules[i],
+                        macroTotals: macroTotals,
+                        targets: targets,
+                        dayMultiplier: dayMultiplier,
+                      )
+                          .animate()
+                          .fadeIn(
+                            duration: const Duration(milliseconds: 240),
+                            delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                            curve: Curves.easeOutCubic,
+                          )
+                          .slideY(
+                            begin: 0.025,
+                            end: 0,
+                            duration: const Duration(milliseconds: 240),
+                            delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
+                            curve: Curves.easeOutCubic,
+                          ),
+                      if (i < visibleModules.length - 1)
+                        const SizedBox(height: 14),
+                    ],
+
+                    if (visibleModules.isEmpty)
+                      MonoCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: <Widget>[
+                            FaBadge(
+                              icon: FontAwesomeIcons.sliders,
+                              size: 40,
+                              iconSize: 16,
+                              accentColor: mono.accentWeightTrend,
+                            ),
+                            const SizedBox(height: 10),
                             Text(
-                              greeting,
-                              style: AppTypography.headline(mono.primary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              'All dashboard cards are hidden',
+                              style: AppTypography.title(mono.primary),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Tap below to restore or prioritize modules.',
+                              style: AppTypography.caption(mono.secondary),
+                              textAlign: TextAlign.center,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FaBadge(
+
+                    const SizedBox(height: 16),
+
+                    // Subtle footer pill to customize or restore hidden modules
+                    Center(
+                      child: StudioActionPill(
+                        label: 'Customize Dashboard',
                         icon: FontAwesomeIcons.sliders,
-                        size: 40,
-                        iconSize: 15,
-                        accentColor: mono.accentWeightTrend,
                         onTap: () {
                           HapticService.light();
                           showConfigureDashboardSheet(context, ref);
                         },
                       ),
-                      const SizedBox(width: 8),
-                      FaBadge(
-                        icon: FontAwesomeIcons.clipboardCheck,
-                        size: 40,
-                        iconSize: 16,
-                        accentColor: mono.accentExpenditure,
-                        onTap: () => _triggerOrNavigate(ref, onOpenCheckIn, 3),
-                      ),
-                    ],
-                  ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                      ),
-                  const SizedBox(height: 14),
-
-                  // Date Switcher Bar
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 5,
                     ),
-                    decoration: BoxDecoration(
-                      color: mono.card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: mono.border,
-                        width: mono.borderWidth,
-                      ),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        _DateArrowButton(
-                          icon: FontAwesomeIcons.chevronLeft,
-                          onTap: () => _shiftDate(ref, -1),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => _pickDate(context, ref),
-                            behavior: HitTestBehavior.opaque,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: <Widget>[
-                                FaIcon(
-                                  FontAwesomeIcons.calendarDay,
-                                  size: 12,
-                                  color: mono.secondary,
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    dateLabel,
-                                    style: AppTypography.subtitle(mono.primary)
-                                        .copyWith(fontWeight: FontWeight.w600),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (!isToday) ...<Widget>[
-                                  const SizedBox(width: 8),
-                                  GestureDetector(
-                                    onTap: () => _jumpToToday(ref),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: mono.emphasis,
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        'TODAY',
-                                        style: AppTypography.microLabel(
-                                          mono.onEmphasis,
-                                        ).copyWith(fontSize: 8.5),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        _DateArrowButton(
-                          icon: FontAwesomeIcons.chevronRight,
-                          onTap: () => _shiftDate(ref, 1),
-                        ),
-                      ],
-                    ),
-                  ).animate().fadeIn(
-                        duration: const Duration(milliseconds: 240),
-                        delay: const Duration(milliseconds: 25),
-                      ),
-
-                  // Live Active Fasting Slim Banner (conditional)
-                  if (activeFast != null) ...<Widget>[
-                    const SizedBox(height: 12),
-                    _ActiveFastingBanner(
-                      session: activeFast,
-                      onTap: () {
-                        HapticService.light();
-                        ref.read(navTabIndexProvider.notifier).state = 4;
-                      },
-                    ).animate().fadeIn(
-                          duration: const Duration(milliseconds: 260),
-                        ),
                   ],
-
-                  const SizedBox(height: 14),
-
-                  // Dynamic modular dashboard sections ordered by user priority
-                  for (int i = 0; i < visibleModules.length; i++) ...<Widget>[
-                    _buildModuleSection(
-                      context: context,
-                      ref: ref,
-                      moduleId: visibleModules[i],
-                      macroTotals: macroTotals,
-                      targets: targets,
-                      dayMultiplier: dayMultiplier,
-                    )
-                        .animate()
-                        .fadeIn(
-                          duration: const Duration(milliseconds: 240),
-                          delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
-                          curve: Curves.easeOutCubic,
-                        )
-                        .slideY(
-                          begin: 0.025,
-                          end: 0,
-                          duration: const Duration(milliseconds: 240),
-                          delay: Duration(milliseconds: (i * 35).clamp(0, 210)),
-                          curve: Curves.easeOutCubic,
-                        ),
-                    if (i < visibleModules.length - 1)
-                      const SizedBox(height: 12),
-                  ],
-
-                  if (visibleModules.isEmpty)
-                    MonoCard(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: <Widget>[
-                          FaBadge(
-                            icon: FontAwesomeIcons.sliders,
-                            size: 40,
-                            iconSize: 16,
-                            accentColor: mono.accentWeightTrend,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'All dashboard cards are hidden',
-                            style: AppTypography.title(mono.primary),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Tap below to restore or prioritize modules.',
-                            style: AppTypography.caption(mono.secondary),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  const SizedBox(height: 16),
-
-                  // Subtle footer pill to customize or restore hidden modules
-                  Center(
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                      clipBehavior: Clip.antiAlias,
-                      child: Ink(
-                        decoration: BoxDecoration(
-                          color: mono.card,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: mono.border,
-                            width: mono.borderWidth,
-                          ),
-                        ),
-                        child: InkWell(
-                          onTap: () {
-                            HapticService.light();
-                            showConfigureDashboardSheet(context, ref);
-                          },
-                          borderRadius: BorderRadius.circular(999),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                FaIcon(
-                                  FontAwesomeIcons.sliders,
-                                  size: 11,
-                                  color: mono.secondary,
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  'Customize Dashboard',
-                                  style: AppTypography.caption(mono.primary)
-                                      .copyWith(fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -422,7 +382,7 @@ class DashboardScreen extends ConsumerWidget {
               onTapMicros: () =>
                   _triggerOrNavigate(ref, onOpenMicronutrients, 1),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _QuickLogActionBar(
               onSearch: () => _triggerOrNavigate(ref, onQuickSearch, 1),
               onBarcode: () => _triggerOrNavigate(ref, onQuickBarcode, 1),
@@ -439,7 +399,7 @@ class DashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             HabitStrip(),
-            SizedBox(height: 12),
+            SizedBox(height: 14),
             HabitsMatrixCard(),
           ],
         ),
@@ -612,15 +572,18 @@ class _QuickActionItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                label,
-                style: AppTypography.caption(mono.secondary).copyWith(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: AppTypography.caption(mono.secondary).copyWith(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
               ),
             ],
           ),
@@ -695,16 +658,23 @@ class _ActiveFastingBannerState extends State<_ActiveFastingBanner> {
                 color: mono.emphasis,
               ),
               const SizedBox(width: 9),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: mono.emphasis,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'FASTING · ${widget.session.protocol}',
-                  style: AppTypography.microLabel(mono.onEmphasis).copyWith(
-                    fontSize: 9,
+              Flexible(
+                flex: 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: mono.emphasis,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'FASTING · ${widget.session.protocol}',
+                      style: AppTypography.microLabel(mono.onEmphasis).copyWith(
+                        fontSize: 9,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -719,9 +689,16 @@ class _ActiveFastingBannerState extends State<_ActiveFastingBanner> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                '${hours}h ${minutes.toString().padLeft(2, '0')}m / ${widget.session.targetHours}h',
-                style: AppTypography.monoNumber(mono.emphasis, size: 12.5),
+              const SizedBox(width: 6),
+              Flexible(
+                flex: 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${hours}h ${minutes.toString().padLeft(2, '0')}m / ${widget.session.targetHours}h',
+                    style: AppTypography.monoNumber(mono.emphasis, size: 12.5),
+                  ),
+                ),
               ),
               const SizedBox(width: 6),
               FaIcon(

@@ -432,7 +432,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                         setState(() => _beforePhotoPath = photo.path);
                         Navigator.of(sheetContext).pop();
                       },
-                      child: const Text('Set Before'),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Set Before'),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -443,7 +446,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                         setState(() => _afterPhotoPath = photo.path);
                         Navigator.of(sheetContext).pop();
                       },
-                      child: const Text('Set After'),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Set After'),
+                      ),
                     ),
                   ),
                 ],
@@ -498,7 +504,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                     size: 14,
                     color: mono.onEmphasis,
                   ),
-                  label: const Text('Camera'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Camera'),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -517,7 +526,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                     size: 14,
                     color: mono.primary,
                   ),
-                  label: const Text('Gallery'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Gallery'),
+                  ),
                 ),
               ),
             ],
@@ -584,6 +596,7 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
 
     if (_checkingLock) {
       return Scaffold(
+        backgroundColor: mono.canvas,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: Center(
@@ -602,6 +615,7 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
 
     if (_hasPin && _isLocked) {
       return Scaffold(
+        backgroundColor: mono.canvas,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leading: Center(
@@ -648,6 +662,7 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
         ref.watch(bodyMeasurementsStreamProvider);
 
     return Scaffold(
+      backgroundColor: mono.canvas,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: Center(
@@ -784,6 +799,7 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
             children: <Widget>[
               // Capture & Import Card
               MonoCard(
+                accentColor: mono.accentCarbs,
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -796,46 +812,58 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                             children: <Widget>[
                               Text(
                                 'LOCAL ENCRYPTED STORAGE',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: AppTypography.microLabel(mono.muted),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Capture Progress Photo',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: AppTypography.title(mono.primary),
                               ),
                             ],
                           ),
                         ),
-                        InkWell(
-                          onTap: _pickCaptureDate,
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mono.elevated,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: mono.border,
-                                width: mono.borderWidth,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          flex: 0,
+                          child: InkWell(
+                            onTap: _pickCaptureDate,
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                FaIcon(
-                                  FontAwesomeIcons.calendarDay,
-                                  size: 11,
-                                  color: mono.secondary,
+                              decoration: BoxDecoration(
+                                color: mono.elevated,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: mono.border,
+                                  width: mono.borderWidth,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _formatCompactDate(_captureDateKey),
-                                  style: AppTypography.caption(mono.primary),
-                                ),
-                              ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  FaIcon(
+                                    FontAwesomeIcons.calendarDay,
+                                    size: 11,
+                                    color: mono.secondary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _formatCompactDate(_captureDateKey),
+                                    style: AppTypography.monoNumber(
+                                      mono.primary,
+                                      size: 11,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -862,6 +890,7 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 9,
+                                  horizontal: 6,
                                 ),
                                 decoration: BoxDecoration(
                                   color: selected
@@ -875,12 +904,15 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                                     width: mono.borderWidth,
                                   ),
                                 ),
-                                child: Text(
-                                  _poseTitle(pose),
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.subtitle(
-                                    selected ? mono.onEmphasis : mono.primary,
-                                  ).copyWith(fontWeight: FontWeight.w600),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _poseTitle(pose),
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.subtitle(
+                                      selected ? mono.onEmphasis : mono.primary,
+                                    ).copyWith(fontWeight: FontWeight.w600),
+                                  ),
                                 ),
                               ),
                             ),
@@ -907,7 +939,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                               size: 14,
                               color: mono.onEmphasis,
                             ),
-                            label: const Text('Camera'),
+                            label: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Camera'),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -925,7 +960,10 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                               size: 14,
                               color: mono.primary,
                             ),
-                            label: const Text('Gallery'),
+                            label: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Gallery'),
+                            ),
                           ),
                         ),
                       ],
@@ -940,15 +978,17 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
               if (beforePhoto != null && afterPhoto != null) ...<Widget>[
                 MonoCard(
                   elevated: true,
+                  accentColor: mono.accentCarbs,
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          const FaBadge(
+                          FaBadge(
                             icon: FontAwesomeIcons.arrowsLeftRight,
                             inverted: true,
+                            accentColor: mono.accentCarbs,
                             size: 34,
                             iconSize: 13,
                           ),
@@ -959,16 +999,21 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                               children: <Widget>[
                                 Text(
                                   'BEFORE / AFTER COMPARISON',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.microLabel(mono.muted),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Drag handle to compare side-by-side',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.caption(mono.secondary),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
                           FaBadge(
                             icon: FontAwesomeIcons.arrowsLeftRight,
                             size: 32,
@@ -1183,13 +1228,25 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Text(
-                    'VAULT GALLERY',
-                    style: AppTypography.microLabel(mono.muted),
+                  Expanded(
+                    child: Text(
+                      'VAULT GALLERY',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.microLabel(mono.muted),
+                    ),
                   ),
-                  Text(
-                    '${allPhotos.length} ${allPhotos.length == 1 ? 'photo' : 'photos'}',
-                    style: AppTypography.caption(mono.secondary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      '${allPhotos.length} ${allPhotos.length == 1 ? 'photo' : 'photos'}',
+                      style: AppTypography.monoNumber(
+                        mono.secondary,
+                        size: 11,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1233,18 +1290,23 @@ class _PhotoVaultScreenState extends ConsumerState<PhotoVaultScreen> {
                               Expanded(
                                 child: Text(
                                   _formatShortDate(row.dateKey),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.title(mono.primary)
                                       .copyWith(fontSize: 15),
                                 ),
                               ),
-                              if (row.navyBodyFatPct != null)
+                              if (row.navyBodyFatPct != null) ...<Widget>[
+                                const SizedBox(width: 8),
                                 Text(
                                   '${row.navyBodyFatPct!.toStringAsFixed(1)}% BF',
-                                  style: AppTypography.caption(mono.secondary)
-                                      .copyWith(
-                                    fontFeatures: AppTypography.tabularFigures,
+                                  style: AppTypography.monoNumber(
+                                    mono.secondary,
+                                    size: 11.5,
+                                    weight: FontWeight.w600,
                                   ),
                                 ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 10),

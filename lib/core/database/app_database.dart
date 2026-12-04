@@ -58,7 +58,7 @@ class AppDatabase extends _$AppDatabase {
   static const String stapleFoodsAssetPath = 'assets/data/staple_foods_500.json';
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -77,6 +77,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(bodyMeasurements, bodyMeasurements.shouldersCm);
             await m.addColumn(bodyMeasurements, bodyMeasurements.forearmCm);
             await m.addColumn(bodyMeasurements, bodyMeasurements.calfCm);
+          }
+          if (from < 3) {
+            await m.addColumn(userProfiles, userProfiles.goalWeightKg);
+            await m.addColumn(dailyHabits, dailyHabits.dayLogStatus);
+            await m.addColumn(dailyHabits, dailyHabits.foodNote);
           }
         },
         beforeOpen: (OpeningDetails details) async {

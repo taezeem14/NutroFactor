@@ -13,6 +13,7 @@ import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
 import 'package:nutrofactor/core/widgets/mono_card.dart';
 import 'package:nutrofactor/core/widgets/rolling_number.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 import 'package:nutrofactor/features/expenditure/tdee_engine.dart';
 
 /// Dashboard telemetry card surfacing live Adaptive Expenditure (TDEE),
@@ -98,42 +99,54 @@ class ExpenditureCard extends ConsumerWidget {
                     Text(
                       'Adaptive Expenditure',
                       style: AppTypography.title(mono.primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 1),
                     Text(
                       'Rolling 14-day energy balance',
                       style: AppTypography.caption(mono.secondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: mono.elevated,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: confidencePct >= 70 ? mono.primary : mono.border,
-                    width: mono.borderWidth,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    FaIcon(
-                      FontAwesomeIcons.gaugeHigh,
-                      size: 10,
-                      color: mono.primary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '$confidencePct% CONF',
-                      style: AppTypography.microLabel(mono.primary).copyWith(
-                        fontSize: 9.5,
-                        letterSpacing: 0.6,
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: mono.elevated,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: confidencePct >= 70 ? mono.primary : mono.border,
+                        width: mono.borderWidth,
                       ),
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        FaIcon(
+                          FontAwesomeIcons.gaugeHigh,
+                          size: 10,
+                          color: mono.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '$confidencePct% CONF',
+                          style: AppTypography.microLabel(mono.primary).copyWith(
+                            fontSize: 9.5,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -174,7 +187,13 @@ class ExpenditureCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              _DeltaPill(deltaKcal: tdee7dDelta),
+              Flexible(
+                flex: 0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _DeltaPill(deltaKcal: tdee7dDelta),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -226,10 +245,13 @@ class ExpenditureCard extends ConsumerWidget {
                       size: 13,
                       color: mono.onEmphasis,
                     ),
-                    label: const Text('Weigh In'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Weigh In', maxLines: 1),
+                    ),
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                   ),
                 ),
@@ -253,10 +275,13 @@ class ExpenditureCard extends ConsumerWidget {
                       size: 13,
                       color: mono.primary,
                     ),
-                    label: const Text('Check-In'),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Check-In', maxLines: 1),
+                    ),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                   ),
                 ),
@@ -427,15 +452,18 @@ class _WeightMetricTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            valueText,
-            style: AppTypography.monoNumber(
-              effectiveAccent ?? mono.emphasis,
-              size: 17,
-              weight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valueText,
+              style: AppTypography.monoNumber(
+                effectiveAccent ?? mono.emphasis,
+                size: 17,
+                weight: FontWeight.w700,
+              ),
+              maxLines: 1,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
           Text(
@@ -603,9 +631,9 @@ class _WeightLogSheetContentState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'SCALE WEIGHT ($unitLabel)',
-            style: AppTypography.microLabel(mono.secondary),
+          StudioSectionHeader(
+            title: 'Scale Weight ($unitLabel)',
+            icon: FontAwesomeIcons.weightScale,
           ),
           const SizedBox(height: 8),
           TextField(
@@ -642,9 +670,12 @@ class _WeightLogSheetContentState
                         minimumSize: const Size(0, 38),
                         padding: EdgeInsets.zero,
                       ),
-                      child: Text(
-                        '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)}',
-                        style: AppTypography.monoNumber(mono.primary, size: 13),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)}',
+                          style: AppTypography.monoNumber(mono.primary, size: 13),
+                        ),
                       ),
                     ),
                   ),
@@ -660,7 +691,9 @@ class _WeightLogSheetContentState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'BODY FAT % (OPTIONAL)',
+                      'BODY FAT % (OPT.)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.secondary),
                     ),
                     const SizedBox(height: 8),
@@ -688,6 +721,8 @@ class _WeightLogSheetContentState
                   children: <Widget>[
                     Text(
                       'NOTE (OPTIONAL)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.microLabel(mono.secondary),
                     ),
                     const SizedBox(height: 8),

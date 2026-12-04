@@ -8,6 +8,7 @@ import 'package:nutrofactor/core/theme/app_colors.dart';
 import 'package:nutrofactor/core/theme/app_typography.dart';
 import 'package:nutrofactor/core/widgets/fa_badge.dart';
 import 'package:nutrofactor/core/widgets/mono_bottom_sheet.dart';
+import 'package:nutrofactor/core/widgets/studio_chrome.dart';
 
 /// Opens the Studio Dashboard configurator bottom sheet for toggling
 /// Studio accent colors, reordering cards, and hiding/showing modules.
@@ -90,21 +91,15 @@ class _ConfigureDashboardSheetContent extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  'PRIORITIZE & VISIBILITY',
-                  style: AppTypography.microLabel(mono.secondary),
-                ),
+          StudioSectionHeader(
+            title: 'Prioritize & Visibility',
+            icon: FontAwesomeIcons.sliders,
+            trailing: Text(
+              '${layout.visibleOrder.length}/${layout.order.length} visible',
+              style: AppTypography.caption(mono.muted).copyWith(
+                fontFeatures: AppTypography.tabularFigures,
               ),
-              Text(
-                '${layout.visibleOrder.length}/${layout.order.length} visible',
-                style: AppTypography.caption(mono.muted).copyWith(
-                  fontFeatures: AppTypography.tabularFigures,
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 10),
           for (int i = 0; i < layout.order.length; i++) ...<Widget>[
@@ -141,7 +136,11 @@ class _ConfigureDashboardSheetContent extends ConsumerWidget {
                 size: 13,
                 color: mono.primary,
               ),
-              label: const Text('Reset Default Order'),
+              label: const Text(
+                'Reset Default Order',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],

@@ -162,6 +162,7 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
               ),
               const SizedBox(width: 12),
               Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -185,6 +186,7 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
               ),
               const SizedBox(width: 8),
               Flexible(
+                flex: 2,
                 child: GestureDetector(
                   onTap: () => _toggleOrStartSensor(pedometer),
                   child: Container(
@@ -193,12 +195,16 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: isLiveSensor
-                          ? mono.accentSteps.withValues(alpha: 0.16)
+                      color: (isLiveSensor && mono.studioColors)
+                          ? mono.accentSteps.withValues(alpha: 0.14)
                           : mono.elevated,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: isLiveSensor ? mono.accentSteps : mono.border,
+                        color: isLiveSensor
+                            ? (mono.studioColors
+                                ? mono.accentSteps.withValues(alpha: 0.45)
+                                : mono.emphasis)
+                            : mono.border,
                         width: mono.borderWidth,
                       ),
                     ),
@@ -212,7 +218,9 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                             child: CircularProgressIndicator(
                               strokeWidth: 1.6,
                               color: isLiveSensor
-                                  ? mono.accentSteps
+                                  ? (mono.studioColors
+                                      ? mono.accentSteps
+                                      : mono.emphasis)
                                   : mono.primary,
                             ),
                           )
@@ -223,7 +231,9 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                                 : FontAwesomeIcons.shoePrints,
                             size: 10,
                             color: isLiveSensor
-                                ? mono.accentSteps
+                                ? (mono.studioColors
+                                    ? mono.accentSteps
+                                    : mono.emphasis)
                                 : mono.secondary,
                           ),
                         const SizedBox(width: 5),
@@ -265,7 +275,9 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                     return CustomPaint(
                       painter: _StepRingPainter(
                         progress: animatedProgress,
-                        activeColor: mono.accentSteps,
+                        activeColor: mono.studioColors
+                            ? mono.accentSteps
+                            : mono.emphasis,
                         trackColor: mono.border,
                         isHighContrast: mono.isHighContrast,
                       ),
@@ -300,13 +312,17 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    RollingNumber(
-                      value: totalSteps.toDouble(),
-                      decimals: 0,
-                      style: AppTypography.monoNumber(
-                        mono.emphasis,
-                        size: 28,
-                        weight: FontWeight.w700,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RollingNumber(
+                        value: totalSteps.toDouble(),
+                        decimals: 0,
+                        style: AppTypography.monoNumber(
+                          mono.emphasis,
+                          size: 28,
+                          weight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -324,25 +340,33 @@ class _StepCounterCardState extends ConsumerState<StepCounterCard> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => _cycleSensitivity(sensitivity),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: mono.elevated,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: mono.border,
-                                width: mono.borderWidth,
+                        Flexible(
+                          flex: 0,
+                          child: GestureDetector(
+                            onTap: () => _cycleSensitivity(sensitivity),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
                               ),
-                            ),
-                            child: Text(
-                              sensitivityLabel,
-                              style: AppTypography.microLabel(mono.primary)
-                                  .copyWith(fontSize: 8.5, letterSpacing: 0.5),
+                              decoration: BoxDecoration(
+                                color: mono.elevated,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: mono.border,
+                                  width: mono.borderWidth,
+                                ),
+                              ),
+                              child: Text(
+                                sensitivityLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.microLabel(mono.primary)
+                                    .copyWith(
+                                  fontSize: 8.5,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -444,11 +468,14 @@ class _StepStat extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        Text(
-          value,
-          style: AppTypography.monoNumber(mono.primary, size: 12.5),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: AppTypography.monoNumber(mono.primary, size: 12.5),
+            maxLines: 1,
+          ),
         ),
       ],
     );
@@ -485,12 +512,18 @@ class _QuickStepChip extends StatelessWidget {
           borderRadius: radius,
           splashColor: mono.primary.withValues(alpha: 0.08),
           child: Center(
-            child: Text(
-              label,
-              style: AppTypography.monoNumber(
-                mono.primary,
-                size: 12.5,
-                weight: FontWeight.w600,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: AppTypography.monoNumber(
+                    mono.primary,
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ),

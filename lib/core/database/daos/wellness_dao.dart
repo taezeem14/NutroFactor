@@ -323,6 +323,60 @@ class WellnessDao extends DatabaseAccessor<AppDatabase>
         .getSingleOrNull();
   }
 
+  /// Reactively watches daily habit rows across `[startDateKey, endDateKey]`.
+  Stream<List<DailyHabit>> watchDailyHabitsRange(
+    String startDateKey,
+    String endDateKey,
+  ) {
+    return (select(dailyHabits)
+          ..where(
+            (DailyHabits t) =>
+                t.dateKey.isBiggerOrEqualValue(startDateKey) &
+                t.dateKey.isSmallerOrEqualValue(endDateKey),
+          )
+          ..orderBy([(DailyHabits t) => OrderingTerm.asc(t.dateKey)]))
+        .watch();
+  }
+
+  /// Fetches daily habit rows once across `[startDateKey, endDateKey]`.
+  Future<List<DailyHabit>> getDailyHabitsRange(
+    String startDateKey,
+    String endDateKey,
+  ) {
+    return (select(dailyHabits)
+          ..where(
+            (DailyHabits t) =>
+                t.dateKey.isBiggerOrEqualValue(startDateKey) &
+                t.dateKey.isSmallerOrEqualValue(endDateKey),
+          )
+          ..orderBy([(DailyHabits t) => OrderingTerm.asc(t.dateKey)]))
+        .get();
+  }
+
+  /// Sets the MacroFactor-style day logging mode (`'normal'` | `'fasted'` | `'excluded'`).
+  Future<void> setDayLogStatus(String dateKey, String status) async {
+    final String safeStatus = switch (status.trim().toLowerCase()) {
+      'fasted' || 'excluded' => status.trim().toLowerCase(),
+      _ => 'normal',
+    };
+    await upsertDailyHabit(
+      DailyHabitsCompanion(
+        dateKey: Value<String>(dateKey),
+        dayLogStatus: Value<String>(safeStatus),
+      ),
+    );
+  }
+
+  /// Saves the daily nutrition note for [dateKey].
+  Future<void> setDailyFoodNote(String dateKey, String note) async {
+    await upsertDailyHabit(
+      DailyHabitsCompanion(
+        dateKey: Value<String>(dateKey),
+        foodNote: Value<String>(note.trim()),
+      ),
+    );
+  }
+
   /// Inserts or partially updates a daily habit row keyed by `dateKey` or `id`.
   Future<int> upsertDailyHabit(DailyHabitsCompanion entry) {
     return transaction(() async {

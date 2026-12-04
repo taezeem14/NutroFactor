@@ -96,7 +96,7 @@ abstract final class AppTheme {
       fontFamily: AppTypography.sansFamily,
       colorScheme: colorScheme,
       extensions: <ThemeExtension<dynamic>>[palette],
-      scaffoldBackgroundColor: palette.surface,
+      scaffoldBackgroundColor: palette.canvas,
       canvasColor: palette.canvas,
       splashColor: palette.primary.withValues(alpha: 0.06),
       highlightColor: palette.primary.withValues(alpha: 0.04),
@@ -111,7 +111,7 @@ abstract final class AppTheme {
         selectionHandleColor: palette.emphasis,
       ),
       appBarTheme: AppBarThemeData(
-        backgroundColor: palette.surface,
+        backgroundColor: palette.canvas,
         foregroundColor: palette.primary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

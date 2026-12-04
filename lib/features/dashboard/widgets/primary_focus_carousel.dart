@@ -222,7 +222,7 @@ class _PrimaryFocusCarouselState extends ConsumerState<PrimaryFocusCarousel> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 214,
+            height: 220,
             child: PageView(
               controller: _pageController,
               onPageChanged: (int index) {
@@ -265,60 +265,77 @@ class _WeeklyNutritionPage extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: mono.elevated,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: mono.border,
-                    width: mono.borderWidth,
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
                   ),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        'AVG ',
-                        style: AppTypography.microLabel(mono.secondary)
-                            .copyWith(fontSize: 9),
-                      ),
-                      Text(
-                        '${avgCalories.round()}',
-                        style: AppTypography.monoNumber(
-                          mono.emphasis,
-                          size: 12.5,
-                          weight: FontWeight.w700,
+                  decoration: BoxDecoration(
+                    color: mono.elevated,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: mono.border,
+                      width: mono.borderWidth,
+                    ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          'AVG ',
+                          style: AppTypography.microLabel(mono.secondary)
+                              .copyWith(fontSize: 9),
                         ),
-                      ),
-                      Text(
-                        ' / ${avgTarget.round()} kcal',
-                        style: AppTypography.caption(mono.secondary).copyWith(
-                          fontSize: 10.5,
-                          fontFeatures: AppTypography.tabularFigures,
+                        Text(
+                          '${avgCalories.round()}',
+                          style: AppTypography.monoNumber(
+                            mono.emphasis,
+                            size: 12.5,
+                            weight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          ' / ${avgTarget.round()} kcal',
+                          style: AppTypography.caption(mono.secondary).copyWith(
+                            fontSize: 10.5,
+                            fontFeatures: AppTypography.tabularFigures,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _LegendDot(label: 'Cal', color: mono.emphasis, outlined: true),
-                const SizedBox(width: 7),
-                _LegendDot(label: 'P', color: mono.accentProtein),
-                const SizedBox(width: 7),
-                _LegendDot(label: 'F', color: mono.accentFat),
-                const SizedBox(width: 7),
-                _LegendDot(label: 'C', color: mono.accentCarbs),
-              ],
+            Flexible(
+              flex: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _LegendDot(
+                      label: 'Cal',
+                      color: mono.emphasis,
+                      outlined: true,
+                    ),
+                    const SizedBox(width: 7),
+                    _LegendDot(label: 'P', color: mono.accentProtein),
+                    const SizedBox(width: 7),
+                    _LegendDot(label: 'F', color: mono.accentFat),
+                    const SizedBox(width: 7),
+                    _LegendDot(label: 'C', color: mono.accentCarbs),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -433,13 +450,23 @@ class _EnergyBalancePage extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _LegendDot(label: 'Intake', color: mono.accentEnergyBalance),
-                const SizedBox(width: 8),
-                _LegendDot(label: 'TDEE', color: mono.accentExpenditure),
-              ],
+            Flexible(
+              flex: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _LegendDot(
+                      label: 'Intake',
+                      color: mono.accentEnergyBalance,
+                    ),
+                    const SizedBox(width: 8),
+                    _LegendDot(label: 'TDEE', color: mono.accentExpenditure),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -485,14 +512,18 @@ class _WeekdayAxisRow extends StatelessWidget {
         for (int i = 0; i < days.length; i++)
           Expanded(
             child: Center(
-              child: Text(
-                UnitFormatter.weekdayShort(days[i].date.weekday).substring(0, 1),
-                style: AppTypography.microLabel(
-                  i == days.length - 1 ? activeColor : mutedColor,
-                ).copyWith(
-                  fontSize: 10,
-                  fontWeight:
-                      i == days.length - 1 ? FontWeight.w800 : FontWeight.w600,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  UnitFormatter.weekdayShort(days[i].date.weekday)
+                      .substring(0, 1),
+                  style: AppTypography.microLabel(
+                    i == days.length - 1 ? activeColor : mutedColor,
+                  ).copyWith(
+                    fontSize: 10,
+                    fontWeight:
+                        i == days.length - 1 ? FontWeight.w800 : FontWeight.w600,
+                  ),
                 ),
               ),
             ),

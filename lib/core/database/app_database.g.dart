@@ -259,6 +259,12 @@ class $UserProfilesTable extends UserProfiles
   late final GeneratedColumn<double> strideLengthCm = GeneratedColumn<double>(
       'stride_length_cm', aliasedName, true,
       type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _goalWeightKgMeta =
+      const VerificationMeta('goalWeightKg');
+  @override
+  late final GeneratedColumn<double> goalWeightKg = GeneratedColumn<double>(
+      'goal_weight_kg', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -290,7 +296,8 @@ class $UserProfilesTable extends UserProfiles
         chartAveragingMode,
         alwaysActiveSteps,
         stepSensitivity,
-        strideLengthCm
+        strideLengthCm,
+        goalWeightKg
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -468,6 +475,12 @@ class $UserProfilesTable extends UserProfiles
           strideLengthCm.isAcceptableOrUnknown(
               data['stride_length_cm']!, _strideLengthCmMeta));
     }
+    if (data.containsKey('goal_weight_kg')) {
+      context.handle(
+          _goalWeightKgMeta,
+          goalWeightKg.isAcceptableOrUnknown(
+              data['goal_weight_kg']!, _goalWeightKgMeta));
+    }
     return context;
   }
 
@@ -542,6 +555,8 @@ class $UserProfilesTable extends UserProfiles
           DriftSqlType.string, data['${effectivePrefix}step_sensitivity'])!,
       strideLengthCm: attachedDatabase.typeMapping.read(
           DriftSqlType.double, data['${effectivePrefix}stride_length_cm']),
+      goalWeightKg: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}goal_weight_kg']),
     );
   }
 
@@ -616,6 +631,9 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
 
   /// Optional user-calibrated step stride length in centimeters.
   final double? strideLengthCm;
+
+  /// Optional target goal weight in kilograms for Goal Trajectory forecasting.
+  final double? goalWeightKg;
   const UserProfile(
       {required this.id,
       required this.name,
@@ -646,7 +664,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       required this.chartAveragingMode,
       required this.alwaysActiveSteps,
       required this.stepSensitivity,
-      this.strideLengthCm});
+      this.strideLengthCm,
+      this.goalWeightKg});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -684,6 +703,9 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
     map['step_sensitivity'] = Variable<String>(stepSensitivity);
     if (!nullToAbsent || strideLengthCm != null) {
       map['stride_length_cm'] = Variable<double>(strideLengthCm);
+    }
+    if (!nullToAbsent || goalWeightKg != null) {
+      map['goal_weight_kg'] = Variable<double>(goalWeightKg);
     }
     return map;
   }
@@ -724,6 +746,9 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       strideLengthCm: strideLengthCm == null && nullToAbsent
           ? const Value.absent()
           : Value(strideLengthCm),
+      goalWeightKg: goalWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalWeightKg),
     );
   }
 
@@ -769,6 +794,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       alwaysActiveSteps: serializer.fromJson<bool>(json['alwaysActiveSteps']),
       stepSensitivity: serializer.fromJson<String>(json['stepSensitivity']),
       strideLengthCm: serializer.fromJson<double?>(json['strideLengthCm']),
+      goalWeightKg: serializer.fromJson<double?>(json['goalWeightKg']),
     );
   }
   @override
@@ -806,6 +832,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       'alwaysActiveSteps': serializer.toJson<bool>(alwaysActiveSteps),
       'stepSensitivity': serializer.toJson<String>(stepSensitivity),
       'strideLengthCm': serializer.toJson<double?>(strideLengthCm),
+      'goalWeightKg': serializer.toJson<double?>(goalWeightKg),
     };
   }
 
@@ -839,7 +866,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           String? chartAveragingMode,
           bool? alwaysActiveSteps,
           String? stepSensitivity,
-          Value<double?> strideLengthCm = const Value.absent()}) =>
+          Value<double?> strideLengthCm = const Value.absent(),
+          Value<double?> goalWeightKg = const Value.absent()}) =>
       UserProfile(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -874,6 +902,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
         stepSensitivity: stepSensitivity ?? this.stepSensitivity,
         strideLengthCm:
             strideLengthCm.present ? strideLengthCm.value : this.strideLengthCm,
+        goalWeightKg:
+            goalWeightKg.present ? goalWeightKg.value : this.goalWeightKg,
       );
   UserProfile copyWithCompanion(UserProfilesCompanion data) {
     return UserProfile(
@@ -951,6 +981,9 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
       strideLengthCm: data.strideLengthCm.present
           ? data.strideLengthCm.value
           : this.strideLengthCm,
+      goalWeightKg: data.goalWeightKg.present
+          ? data.goalWeightKg.value
+          : this.goalWeightKg,
     );
   }
 
@@ -986,7 +1019,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           ..write('chartAveragingMode: $chartAveragingMode, ')
           ..write('alwaysActiveSteps: $alwaysActiveSteps, ')
           ..write('stepSensitivity: $stepSensitivity, ')
-          ..write('strideLengthCm: $strideLengthCm')
+          ..write('strideLengthCm: $strideLengthCm, ')
+          ..write('goalWeightKg: $goalWeightKg')
           ..write(')'))
         .toString();
   }
@@ -1022,7 +1056,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
         chartAveragingMode,
         alwaysActiveSteps,
         stepSensitivity,
-        strideLengthCm
+        strideLengthCm,
+        goalWeightKg
       ]);
   @override
   bool operator ==(Object other) =>
@@ -1057,7 +1092,8 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
           other.chartAveragingMode == this.chartAveragingMode &&
           other.alwaysActiveSteps == this.alwaysActiveSteps &&
           other.stepSensitivity == this.stepSensitivity &&
-          other.strideLengthCm == this.strideLengthCm);
+          other.strideLengthCm == this.strideLengthCm &&
+          other.goalWeightKg == this.goalWeightKg);
 }
 
 class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
@@ -1091,6 +1127,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
   final Value<bool> alwaysActiveSteps;
   final Value<String> stepSensitivity;
   final Value<double?> strideLengthCm;
+  final Value<double?> goalWeightKg;
   const UserProfilesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1122,6 +1159,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     this.alwaysActiveSteps = const Value.absent(),
     this.stepSensitivity = const Value.absent(),
     this.strideLengthCm = const Value.absent(),
+    this.goalWeightKg = const Value.absent(),
   });
   UserProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -1154,6 +1192,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     this.alwaysActiveSteps = const Value.absent(),
     this.stepSensitivity = const Value.absent(),
     this.strideLengthCm = const Value.absent(),
+    this.goalWeightKg = const Value.absent(),
   });
   static Insertable<UserProfile> custom({
     Expression<int>? id,
@@ -1186,6 +1225,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     Expression<bool>? alwaysActiveSteps,
     Expression<String>? stepSensitivity,
     Expression<double>? strideLengthCm,
+    Expression<double>? goalWeightKg,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1225,6 +1265,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       if (alwaysActiveSteps != null) 'always_active_steps': alwaysActiveSteps,
       if (stepSensitivity != null) 'step_sensitivity': stepSensitivity,
       if (strideLengthCm != null) 'stride_length_cm': strideLengthCm,
+      if (goalWeightKg != null) 'goal_weight_kg': goalWeightKg,
     });
   }
 
@@ -1258,7 +1299,8 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       Value<String>? chartAveragingMode,
       Value<bool>? alwaysActiveSteps,
       Value<String>? stepSensitivity,
-      Value<double?>? strideLengthCm}) {
+      Value<double?>? strideLengthCm,
+      Value<double?>? goalWeightKg}) {
     return UserProfilesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -1292,6 +1334,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       alwaysActiveSteps: alwaysActiveSteps ?? this.alwaysActiveSteps,
       stepSensitivity: stepSensitivity ?? this.stepSensitivity,
       strideLengthCm: strideLengthCm ?? this.strideLengthCm,
+      goalWeightKg: goalWeightKg ?? this.goalWeightKg,
     );
   }
 
@@ -1393,6 +1436,9 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     if (strideLengthCm.present) {
       map['stride_length_cm'] = Variable<double>(strideLengthCm.value);
     }
+    if (goalWeightKg.present) {
+      map['goal_weight_kg'] = Variable<double>(goalWeightKg.value);
+    }
     return map;
   }
 
@@ -1428,7 +1474,8 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
           ..write('chartAveragingMode: $chartAveragingMode, ')
           ..write('alwaysActiveSteps: $alwaysActiveSteps, ')
           ..write('stepSensitivity: $stepSensitivity, ')
-          ..write('strideLengthCm: $strideLengthCm')
+          ..write('strideLengthCm: $strideLengthCm, ')
+          ..write('goalWeightKg: $goalWeightKg')
           ..write(')'))
         .toString();
   }
@@ -6783,6 +6830,22 @@ class $DailyHabitsTable extends DailyHabits
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(3));
+  static const VerificationMeta _dayLogStatusMeta =
+      const VerificationMeta('dayLogStatus');
+  @override
+  late final GeneratedColumn<String> dayLogStatus = GeneratedColumn<String>(
+      'day_log_status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('normal'));
+  static const VerificationMeta _foodNoteMeta =
+      const VerificationMeta('foodNote');
+  @override
+  late final GeneratedColumn<String> foodNote = GeneratedColumn<String>(
+      'food_note', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -6794,7 +6857,9 @@ class $DailyHabitsTable extends DailyHabits
         sleepHours,
         hungerScore,
         energyScore,
-        stressScore
+        stressScore,
+        dayLogStatus,
+        foodNote
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6859,6 +6924,16 @@ class $DailyHabitsTable extends DailyHabits
           stressScore.isAcceptableOrUnknown(
               data['stress_score']!, _stressScoreMeta));
     }
+    if (data.containsKey('day_log_status')) {
+      context.handle(
+          _dayLogStatusMeta,
+          dayLogStatus.isAcceptableOrUnknown(
+              data['day_log_status']!, _dayLogStatusMeta));
+    }
+    if (data.containsKey('food_note')) {
+      context.handle(_foodNoteMeta,
+          foodNote.isAcceptableOrUnknown(data['food_note']!, _foodNoteMeta));
+    }
     return context;
   }
 
@@ -6888,6 +6963,10 @@ class $DailyHabitsTable extends DailyHabits
           .read(DriftSqlType.int, data['${effectivePrefix}energy_score'])!,
       stressScore: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}stress_score'])!,
+      dayLogStatus: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}day_log_status'])!,
+      foodNote: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}food_note'])!,
     );
   }
 
@@ -6916,6 +6995,12 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
 
   /// Subjective stress rating (`1–5`).
   final int stressScore;
+
+  /// MacroFactor day logging status (`'normal'` | `'fasted'` | `'excluded'`).
+  final String dayLogStatus;
+
+  /// Optional daily nutrition & coaching journal note.
+  final String foodNote;
   const DailyHabit(
       {required this.id,
       required this.dateKey,
@@ -6926,7 +7011,9 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
       required this.sleepHours,
       required this.hungerScore,
       required this.energyScore,
-      required this.stressScore});
+      required this.stressScore,
+      required this.dayLogStatus,
+      required this.foodNote});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -6940,6 +7027,8 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
     map['hunger_score'] = Variable<int>(hungerScore);
     map['energy_score'] = Variable<int>(energyScore);
     map['stress_score'] = Variable<int>(stressScore);
+    map['day_log_status'] = Variable<String>(dayLogStatus);
+    map['food_note'] = Variable<String>(foodNote);
     return map;
   }
 
@@ -6955,6 +7044,8 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
       hungerScore: Value(hungerScore),
       energyScore: Value(energyScore),
       stressScore: Value(stressScore),
+      dayLogStatus: Value(dayLogStatus),
+      foodNote: Value(foodNote),
     );
   }
 
@@ -6972,6 +7063,8 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
       hungerScore: serializer.fromJson<int>(json['hungerScore']),
       energyScore: serializer.fromJson<int>(json['energyScore']),
       stressScore: serializer.fromJson<int>(json['stressScore']),
+      dayLogStatus: serializer.fromJson<String>(json['dayLogStatus']),
+      foodNote: serializer.fromJson<String>(json['foodNote']),
     );
   }
   @override
@@ -6988,6 +7081,8 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
       'hungerScore': serializer.toJson<int>(hungerScore),
       'energyScore': serializer.toJson<int>(energyScore),
       'stressScore': serializer.toJson<int>(stressScore),
+      'dayLogStatus': serializer.toJson<String>(dayLogStatus),
+      'foodNote': serializer.toJson<String>(foodNote),
     };
   }
 
@@ -7001,7 +7096,9 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
           double? sleepHours,
           int? hungerScore,
           int? energyScore,
-          int? stressScore}) =>
+          int? stressScore,
+          String? dayLogStatus,
+          String? foodNote}) =>
       DailyHabit(
         id: id ?? this.id,
         dateKey: dateKey ?? this.dateKey,
@@ -7013,6 +7110,8 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
         hungerScore: hungerScore ?? this.hungerScore,
         energyScore: energyScore ?? this.energyScore,
         stressScore: stressScore ?? this.stressScore,
+        dayLogStatus: dayLogStatus ?? this.dayLogStatus,
+        foodNote: foodNote ?? this.foodNote,
       );
   DailyHabit copyWithCompanion(DailyHabitsCompanion data) {
     return DailyHabit(
@@ -7034,6 +7133,10 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
           data.energyScore.present ? data.energyScore.value : this.energyScore,
       stressScore:
           data.stressScore.present ? data.stressScore.value : this.stressScore,
+      dayLogStatus: data.dayLogStatus.present
+          ? data.dayLogStatus.value
+          : this.dayLogStatus,
+      foodNote: data.foodNote.present ? data.foodNote.value : this.foodNote,
     );
   }
 
@@ -7049,14 +7152,27 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
           ..write('sleepHours: $sleepHours, ')
           ..write('hungerScore: $hungerScore, ')
           ..write('energyScore: $energyScore, ')
-          ..write('stressScore: $stressScore')
+          ..write('stressScore: $stressScore, ')
+          ..write('dayLogStatus: $dayLogStatus, ')
+          ..write('foodNote: $foodNote')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, dateKey, creatine, electrolytes,
-      multivitamin, omega3, sleepHours, hungerScore, energyScore, stressScore);
+  int get hashCode => Object.hash(
+      id,
+      dateKey,
+      creatine,
+      electrolytes,
+      multivitamin,
+      omega3,
+      sleepHours,
+      hungerScore,
+      energyScore,
+      stressScore,
+      dayLogStatus,
+      foodNote);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7070,7 +7186,9 @@ class DailyHabit extends DataClass implements Insertable<DailyHabit> {
           other.sleepHours == this.sleepHours &&
           other.hungerScore == this.hungerScore &&
           other.energyScore == this.energyScore &&
-          other.stressScore == this.stressScore);
+          other.stressScore == this.stressScore &&
+          other.dayLogStatus == this.dayLogStatus &&
+          other.foodNote == this.foodNote);
 }
 
 class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
@@ -7084,6 +7202,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
   final Value<int> hungerScore;
   final Value<int> energyScore;
   final Value<int> stressScore;
+  final Value<String> dayLogStatus;
+  final Value<String> foodNote;
   const DailyHabitsCompanion({
     this.id = const Value.absent(),
     this.dateKey = const Value.absent(),
@@ -7095,6 +7215,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
     this.hungerScore = const Value.absent(),
     this.energyScore = const Value.absent(),
     this.stressScore = const Value.absent(),
+    this.dayLogStatus = const Value.absent(),
+    this.foodNote = const Value.absent(),
   });
   DailyHabitsCompanion.insert({
     this.id = const Value.absent(),
@@ -7107,6 +7229,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
     this.hungerScore = const Value.absent(),
     this.energyScore = const Value.absent(),
     this.stressScore = const Value.absent(),
+    this.dayLogStatus = const Value.absent(),
+    this.foodNote = const Value.absent(),
   }) : dateKey = Value(dateKey);
   static Insertable<DailyHabit> custom({
     Expression<int>? id,
@@ -7119,6 +7243,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
     Expression<int>? hungerScore,
     Expression<int>? energyScore,
     Expression<int>? stressScore,
+    Expression<String>? dayLogStatus,
+    Expression<String>? foodNote,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -7131,6 +7257,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
       if (hungerScore != null) 'hunger_score': hungerScore,
       if (energyScore != null) 'energy_score': energyScore,
       if (stressScore != null) 'stress_score': stressScore,
+      if (dayLogStatus != null) 'day_log_status': dayLogStatus,
+      if (foodNote != null) 'food_note': foodNote,
     });
   }
 
@@ -7144,7 +7272,9 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
       Value<double>? sleepHours,
       Value<int>? hungerScore,
       Value<int>? energyScore,
-      Value<int>? stressScore}) {
+      Value<int>? stressScore,
+      Value<String>? dayLogStatus,
+      Value<String>? foodNote}) {
     return DailyHabitsCompanion(
       id: id ?? this.id,
       dateKey: dateKey ?? this.dateKey,
@@ -7156,6 +7286,8 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
       hungerScore: hungerScore ?? this.hungerScore,
       energyScore: energyScore ?? this.energyScore,
       stressScore: stressScore ?? this.stressScore,
+      dayLogStatus: dayLogStatus ?? this.dayLogStatus,
+      foodNote: foodNote ?? this.foodNote,
     );
   }
 
@@ -7192,6 +7324,12 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
     if (stressScore.present) {
       map['stress_score'] = Variable<int>(stressScore.value);
     }
+    if (dayLogStatus.present) {
+      map['day_log_status'] = Variable<String>(dayLogStatus.value);
+    }
+    if (foodNote.present) {
+      map['food_note'] = Variable<String>(foodNote.value);
+    }
     return map;
   }
 
@@ -7207,7 +7345,9 @@ class DailyHabitsCompanion extends UpdateCompanion<DailyHabit> {
           ..write('sleepHours: $sleepHours, ')
           ..write('hungerScore: $hungerScore, ')
           ..write('energyScore: $energyScore, ')
-          ..write('stressScore: $stressScore')
+          ..write('stressScore: $stressScore, ')
+          ..write('dayLogStatus: $dayLogStatus, ')
+          ..write('foodNote: $foodNote')
           ..write(')'))
         .toString();
   }
@@ -7311,6 +7451,7 @@ typedef $$UserProfilesTableCreateCompanionBuilder = UserProfilesCompanion
   Value<bool> alwaysActiveSteps,
   Value<String> stepSensitivity,
   Value<double?> strideLengthCm,
+  Value<double?> goalWeightKg,
 });
 typedef $$UserProfilesTableUpdateCompanionBuilder = UserProfilesCompanion
     Function({
@@ -7344,6 +7485,7 @@ typedef $$UserProfilesTableUpdateCompanionBuilder = UserProfilesCompanion
   Value<bool> alwaysActiveSteps,
   Value<String> stepSensitivity,
   Value<double?> strideLengthCm,
+  Value<double?> goalWeightKg,
 });
 
 class $$UserProfilesTableFilterComposer
@@ -7460,6 +7602,9 @@ class $$UserProfilesTableFilterComposer
   ColumnFilters<double> get strideLengthCm => $composableBuilder(
       column: $table.strideLengthCm,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get goalWeightKg => $composableBuilder(
+      column: $table.goalWeightKg, builder: (column) => ColumnFilters(column));
 }
 
 class $$UserProfilesTableOrderingComposer
@@ -7581,6 +7726,10 @@ class $$UserProfilesTableOrderingComposer
   ColumnOrderings<double> get strideLengthCm => $composableBuilder(
       column: $table.strideLengthCm,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get goalWeightKg => $composableBuilder(
+      column: $table.goalWeightKg,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$UserProfilesTableAnnotationComposer
@@ -7681,6 +7830,9 @@ class $$UserProfilesTableAnnotationComposer
 
   GeneratedColumn<double> get strideLengthCm => $composableBuilder(
       column: $table.strideLengthCm, builder: (column) => column);
+
+  GeneratedColumn<double> get goalWeightKg => $composableBuilder(
+      column: $table.goalWeightKg, builder: (column) => column);
 }
 
 class $$UserProfilesTableTableManager extends RootTableManager<
@@ -7739,6 +7891,7 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             Value<bool> alwaysActiveSteps = const Value.absent(),
             Value<String> stepSensitivity = const Value.absent(),
             Value<double?> strideLengthCm = const Value.absent(),
+            Value<double?> goalWeightKg = const Value.absent(),
           }) =>
               UserProfilesCompanion(
             id: id,
@@ -7771,6 +7924,7 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             alwaysActiveSteps: alwaysActiveSteps,
             stepSensitivity: stepSensitivity,
             strideLengthCm: strideLengthCm,
+            goalWeightKg: goalWeightKg,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7803,6 +7957,7 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             Value<bool> alwaysActiveSteps = const Value.absent(),
             Value<String> stepSensitivity = const Value.absent(),
             Value<double?> strideLengthCm = const Value.absent(),
+            Value<double?> goalWeightKg = const Value.absent(),
           }) =>
               UserProfilesCompanion.insert(
             id: id,
@@ -7835,6 +7990,7 @@ class $$UserProfilesTableTableManager extends RootTableManager<
             alwaysActiveSteps: alwaysActiveSteps,
             stepSensitivity: stepSensitivity,
             strideLengthCm: strideLengthCm,
+            goalWeightKg: goalWeightKg,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -10460,6 +10616,8 @@ typedef $$DailyHabitsTableCreateCompanionBuilder = DailyHabitsCompanion
   Value<int> hungerScore,
   Value<int> energyScore,
   Value<int> stressScore,
+  Value<String> dayLogStatus,
+  Value<String> foodNote,
 });
 typedef $$DailyHabitsTableUpdateCompanionBuilder = DailyHabitsCompanion
     Function({
@@ -10473,6 +10631,8 @@ typedef $$DailyHabitsTableUpdateCompanionBuilder = DailyHabitsCompanion
   Value<int> hungerScore,
   Value<int> energyScore,
   Value<int> stressScore,
+  Value<String> dayLogStatus,
+  Value<String> foodNote,
 });
 
 class $$DailyHabitsTableFilterComposer
@@ -10513,6 +10673,12 @@ class $$DailyHabitsTableFilterComposer
 
   ColumnFilters<int> get stressScore => $composableBuilder(
       column: $table.stressScore, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dayLogStatus => $composableBuilder(
+      column: $table.dayLogStatus, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get foodNote => $composableBuilder(
+      column: $table.foodNote, builder: (column) => ColumnFilters(column));
 }
 
 class $$DailyHabitsTableOrderingComposer
@@ -10555,6 +10721,13 @@ class $$DailyHabitsTableOrderingComposer
 
   ColumnOrderings<int> get stressScore => $composableBuilder(
       column: $table.stressScore, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get dayLogStatus => $composableBuilder(
+      column: $table.dayLogStatus,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get foodNote => $composableBuilder(
+      column: $table.foodNote, builder: (column) => ColumnOrderings(column));
 }
 
 class $$DailyHabitsTableAnnotationComposer
@@ -10595,6 +10768,12 @@ class $$DailyHabitsTableAnnotationComposer
 
   GeneratedColumn<int> get stressScore => $composableBuilder(
       column: $table.stressScore, builder: (column) => column);
+
+  GeneratedColumn<String> get dayLogStatus => $composableBuilder(
+      column: $table.dayLogStatus, builder: (column) => column);
+
+  GeneratedColumn<String> get foodNote =>
+      $composableBuilder(column: $table.foodNote, builder: (column) => column);
 }
 
 class $$DailyHabitsTableTableManager extends RootTableManager<
@@ -10630,6 +10809,8 @@ class $$DailyHabitsTableTableManager extends RootTableManager<
             Value<int> hungerScore = const Value.absent(),
             Value<int> energyScore = const Value.absent(),
             Value<int> stressScore = const Value.absent(),
+            Value<String> dayLogStatus = const Value.absent(),
+            Value<String> foodNote = const Value.absent(),
           }) =>
               DailyHabitsCompanion(
             id: id,
@@ -10642,6 +10823,8 @@ class $$DailyHabitsTableTableManager extends RootTableManager<
             hungerScore: hungerScore,
             energyScore: energyScore,
             stressScore: stressScore,
+            dayLogStatus: dayLogStatus,
+            foodNote: foodNote,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -10654,6 +10837,8 @@ class $$DailyHabitsTableTableManager extends RootTableManager<
             Value<int> hungerScore = const Value.absent(),
             Value<int> energyScore = const Value.absent(),
             Value<int> stressScore = const Value.absent(),
+            Value<String> dayLogStatus = const Value.absent(),
+            Value<String> foodNote = const Value.absent(),
           }) =>
               DailyHabitsCompanion.insert(
             id: id,
@@ -10666,6 +10851,8 @@ class $$DailyHabitsTableTableManager extends RootTableManager<
             hungerScore: hungerScore,
             energyScore: energyScore,
             stressScore: stressScore,
+            dayLogStatus: dayLogStatus,
+            foodNote: foodNote,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

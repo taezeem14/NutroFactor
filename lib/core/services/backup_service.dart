@@ -22,7 +22,7 @@ class BackupService {
   final AppDatabase db;
   final FlutterSecureStorage _secureStorage;
 
-  static const int backupSchemaVersion = 2;
+  static const int backupSchemaVersion = 3;
   static const String _pinStorageKey = 'nutrofactor_vault_pin_hash_v1';
   static const String _pinHashDomain = 'nutrofactor::vault_pin::v1::';
   static const String _defaultDashboardLayoutJson =
@@ -220,8 +220,7 @@ class BackupService {
     );
     final List<DailyHabit> habits = _parseTableRows(
       tablesMap['dailyHabits'],
-      (Map<String, dynamic> m) =>
-          DailyHabit.fromJson(m, serializer: _jsonSerializer),
+      _dailyHabitFromMap,
     );
 
     // Protect foreign-key integrity if a historical log references a deleted food item.
@@ -828,11 +827,13 @@ class BackupService {
       'alwaysActiveSteps': profile.alwaysActiveSteps,
       'stepSensitivity': profile.stepSensitivity,
       'strideLengthCm': profile.strideLengthCm,
+      'goalWeightKg': profile.goalWeightKg,
     };
   }
 
   static UserProfile _userProfileFromMap(Map<String, dynamic> map) {
     final double? rawStride = _asNullableDouble(map['strideLengthCm']);
+    final double? rawGoalWeight = _asNullableDouble(map['goalWeightKg']);
     return UserProfile(
       id: _asInt(map['id'], 1),
       name: _asString(map['name'], ''),
@@ -873,6 +874,32 @@ class BackupService {
       stepSensitivity: _normalizeStepSensitivity(map['stepSensitivity']),
       strideLengthCm:
           rawStride != null && rawStride > 0 ? rawStride : null,
+      goalWeightKg:
+          rawGoalWeight != null && rawGoalWeight > 0 ? rawGoalWeight : null,
+    );
+  }
+
+  static DailyHabit _dailyHabitFromMap(Map<String, dynamic> map) {
+    final int? id = _asNullableInt(map['id']);
+    final String? dateKey = _asNullableString(map['dateKey']);
+    if (id == null || dateKey == null) {
+      throw const FormatException(
+        'DailyHabit row in backup JSON is missing a valid "id" or "dateKey".',
+      );
+    }
+    return DailyHabit(
+      id: id,
+      dateKey: dateKey,
+      creatine: _asBool(map['creatine'], false),
+      electrolytes: _asBool(map['electrolytes'], false),
+      multivitamin: _asBool(map['multivitamin'], false),
+      omega3: _asBool(map['omega3'], false),
+      sleepHours: _asDouble(map['sleepHours'], 7.5),
+      hungerScore: _asInt(map['hungerScore'], 3),
+      energyScore: _asInt(map['energyScore'], 3),
+      stressScore: _asInt(map['stressScore'], 3),
+      dayLogStatus: _asString(map['dayLogStatus'], 'normal'),
+      foodNote: _asString(map['foodNote'], ''),
     );
   }
 
